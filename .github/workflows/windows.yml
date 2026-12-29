@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - name: Test release selection, input verification and retry policy
         run: python -B -m unittest discover -s automation/tests
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
       - shell: pwsh
