@@ -10,6 +10,20 @@ static class Program
     {
         bool gui=args.Length==0;
         try{
+            if(gui && Safe.Eq.Equals(Path.GetFileName(Package.Self),"SharedSetup.exe") && !Package.Packed()){
+                ApplicationConfiguration.Initialize();
+                using var overview=new MachineDialog(false);
+                Application.Run(overview);
+                return 0;
+            }
+            if(args is ["--python-ui" or "--python-ui-check"]){
+                ApplicationConfiguration.Initialize();
+                using var dialog=new MachineDialog(args[0]=="--python-ui");
+                if(args[0]=="--python-ui-check")dialog.Exercise();else Application.Run(dialog);
+                return 0;
+            }
+            if(args.Length>0 && args[0].StartsWith("--python-",StringComparison.Ordinal))
+                return Approval.Command(args);
             if(args is ["--inventory",var reference,var tree,var manifest]){
                 Baseline.Generate(reference,tree,manifest);
                 return 0;
@@ -24,6 +38,10 @@ static class Program
                 return 0;
             }
             using var pkg=new Package();
+            if(args is ["--capabilities",var status]){
+                Safe.Save(status,PythonRoles.Capabilities(pkg.App.Id));
+                return 0;
+            }
             var engine=new Engine(pkg);
             if(gui){
                 ApplicationConfiguration.Initialize();
@@ -69,8 +87,8 @@ static class Program
                 File.WriteAllText(report,result);
             return 0;
         } catch(Exception ex){
-            if(gui)MessageBox.Show(ex.Message,"SharedSetup v2",MessageBoxButtons.OK,MessageBoxIcon.Error);
-            else if(Environment.GetEnvironmentVariable("SHAREDSETUP_REPORT") is string log)
+            if(gui)MessageBox.Show(ex.Message,"SharedSetup v3",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            else if(!args[0].StartsWith("--python-",StringComparison.Ordinal) && Environment.GetEnvironmentVariable("SHAREDSETUP_REPORT") is string log)
                 File.WriteAllText(log,ex.Message);
             return 1;
         }
@@ -103,21 +121,25 @@ class Wizard:Form
     {
         pkg=package;
         engine=service;
-        Text=pkg.App.Name+" · SharedSetup v2";
+        Text=pkg.App.Name+" · SharedSetup v3";
         StartPosition=FormStartPosition.CenterScreen;
         Font=new Font("Segoe UI",10);
-        ClientSize=new Size(780,570);
-        MinimumSize=new Size(740,580);
+        ClientSize=new Size(840,600);
+        MinimumSize=new Size(760,580);
         Padding=new Padding(22);
         BackColor=Color.FromArgb(13,26,28);
         ForeColor=Color.WhiteSmoke;
         Controls.AddRange([page,bar,footer]);
         bar.Controls.AddRange([title,language]);
+        title.ForeColor=Color.Aquamarine;
         title.Text=pkg.App.Name+"  "+pkg.App.Version;
         language.Items.AddRange(["English","Deutsch","Türkçe"]);
         language.SelectedIndex=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch{"de"=>1,"tr"=>2,_=>0};
         language.SelectedIndexChanged+=(_,_)=>show();
         FormClosing+=(_,e)=>e.Cancel=busy;
+        notice.BackColor=Color.FromArgb(21,40,43);
+        notice.ForeColor=Color.WhiteSmoke;
+        notice.Font=new Font("Segoe UI",11);
         ResetHome();
     }
     internal void Exercise(){
@@ -126,7 +148,7 @@ class Wizard:Form
             language.SelectedIndex=idx;
             HomePage();
             Application.DoEvents();
-            Safe.Check(footer.Controls.Count>=6 && folder.Text.Length>0);
+            Safe.Check(footer.Controls.Count>=4 && folder.Text.Length>0);
             Catalog();
             action="install";
             Review();
@@ -169,21 +191,28 @@ class Wizard:Form
     Label Line(string value)=>new(){Text=value,AutoSize=true,MinimumSize=new Size(665,35),MaximumSize=new Size(685,0)};
     void HomePage(){
         BeginPage(HomePage);
-        var p=Stack().Controls;
+        var panel=Stack();
+        var p=panel.Controls;
+        void EndRow()=>panel.SetFlowBreak(p[p.Count-1]!,true);
         p.Add(Line(engine.Interrupted?T("Recovery required","Rücknahme erforderlich","Kurtarma gerekli"):
             prior==null?T("New installation","Neuinstallation","Yeni kurulum"):
             T("Installed","Installiert","Kurulu")+"  "+prior.Bundle.App.Version));
-        if(prior!=null)p.Add(Line(prior.Root));
+        EndRow();
+        if(prior!=null){p.Add(Line(prior.Root));EndRow();}
         p.Add(Line(prior==null?T("Destination","Zielordner","Hedef klasör"):
             T("New location for move only","Neuer Zielordner für den Umzug","Yalnızca taşıma hedefi")));
+        EndRow();
         p.Add(folder);
         p.Add(Btn(T("Browse…","Durchsuchen…","Gözat…"),()=>{
             using var dlg=new FolderBrowserDialog{InitialDirectory=folder.Text};
             if(dlg.ShowDialog()==DialogResult.OK)folder.Text=dlg.SelectedPath;
         }));
         p.Add(Btn(T("Default folder","Standardordner","Varsayılan klasör"),()=>folder.Text=pkg.App.Default));
+        EndRow();
         p.Add(Line(T("Shortcuts and user environment","Verknüpfungen und Benutzerumgebung","Kısayollar ve kullanıcı ortamı")));
+        EndRow();
         p.AddRange([desktop,menu,path]);
+        EndRow();
         p.Add(Line(T("Update and repair use the registered location. Choose a destination for install or move.",
             "Update und Reparatur verwenden den registrierten Ort. Wähle das Ziel für Installation oder Umzug.",
             "Güncelleme ve onarım kayıtlı konumu kullanır. Kurulum veya taşıma hedefini seçin.")));
@@ -197,10 +226,13 @@ class Wizard:Form
         footer.Controls.Add(!exists?Btn(T("Install","Installieren","Yükle"),()=>Start("install"),true):
             same?Btn(T("Repair","Reparieren","Onar"),()=>Start("repair"),true):
             Btn(T("Update","Aktualisieren","Güncelle"),()=>Start("update"),true));
-        footer.Controls.Add(Btn(T("Move","Umziehen","Taşı"),()=>Start("move"),false,prior?.Bundle.App.AllowMove==true));
-        footer.Controls.Add(Btn(T("Apply shortcuts / PATH","Links und PATH anwenden","Kısayollar ve PATH"),()=>Start("integrate"),false,exists));
-        footer.Controls.Add(Btn(T("Rollback","Zurücknehmen","Geri al"),()=>Start("rollback"),false,engine.CanUndo||engine.Interrupted));
-        footer.Controls.Add(Btn(T("Uninstall…","Deinstallieren…","Kaldır…"),()=>Start("uninstall"),false,exists));
+        if(exists){
+            footer.Controls.Add(Btn(T("Move","Umziehen","Taşı"),()=>Start("move"),false,prior?.Bundle.App.AllowMove==true));
+            footer.Controls.Add(Btn(T("Apply shortcuts / PATH","Links und PATH anwenden","Kısayollar ve PATH"),()=>Start("integrate"),false,exists));
+            footer.Controls.Add(Btn(T("Uninstall…","Deinstallieren…","Kaldır…"),()=>Start("uninstall"),false,exists));
+        }
+        if(engine.CanUndo||engine.Interrupted)
+            footer.Controls.Add(Btn(T("Rollback","Zurücknehmen","Geri al"),()=>Start("rollback")));
         footer.Controls.Add(Btn(T("Close","Schließen","Kapat"),Close));
     }
     void Catalog(){
@@ -208,6 +240,14 @@ class Wizard:Form
         var list=Stack().Controls;
         Back(HomePage);
         list.Add(Line(pkg.App.Name+"  ·  "+pkg.App.Version+"  ·  "+pkg.Info.Files.Count+" "+T("files","Dateien","dosya")));
+        var roles=PythonRoles.Roles(pkg.App.Id);
+        if(roles.Length>0)list.Add(Btn(T("Python details…","Python-Details…","Python ayrıntıları…"),()=>{
+            using var dialog=new MachineDialog(false,lang);
+            dialog.ShowDialog(this);
+        }));
+        if(roles.Length>0)list.Add(Line(T("Machine Python approval","Python-Maschinenfreigabe","Python sistem onayı")+
+            "  ·  "+PythonRoles.Status(pkg.App.Id)+"  ·  "+string.Join(", ",roles)+"\n"+
+            T("Runtime test pending","Laufzeittest ausstehend","Çalışma zamanı testi bekleniyor")));
         list.Add(Line(T("Included","Enthalten","Dahil")+"   "+string.Join(", ",pkg.App.Licenses)));
         foreach(var dep in pkg.App.Components??[]){
             var location=Components.Locate(dep);
@@ -314,6 +354,21 @@ class Wizard:Form
                 }catch(Exception ex){MessageBox.Show(this,ex.Message,Text);}
                 finally{busy=false;footer.Enabled=true;language.Enabled=true;ResetHome();}
             },action!="uninstall"));
+        }catch(LegacyLayoutException) when(prior==null){
+            notice.Text=T(@"Windows\web.config was preserved. Choose a new empty folder and use the matching profile launcher.",
+                @"Windows\web.config bleibt erhalten. Wähle einen neuen leeren Ordner und verwende den passenden Profilstarter.",
+                @"Windows\web.config korundu. Yeni bir boş klasör ve uygun profil başlatıcıyı seçin.");
+            Back(HomePage);
+            footer.Controls.Add(Btn(T("Choose empty folder","Leeren Ordner wählen","Boş klasör seç"),()=>{
+                using var dlg=new FolderBrowserDialog();
+                if(dlg.ShowDialog()!=DialogResult.OK)return;
+                string dest=Safe.Root(dlg.SelectedPath);
+                Safe.Check(!Directory.EnumerateFileSystemEntries(dest).Any(),T("Folder occupied","Ordner nicht leer","Klasör boş değil"));
+                folder.Text=dest;
+                agree.Checked=false;
+                action="";
+                HomePage();
+            },true));
         }catch(Exception ex){notice.Text=ex.Message;Back(HomePage);}
         finally{busy=false;language.Enabled=true;}
     }

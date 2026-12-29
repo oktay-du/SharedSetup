@@ -7,6 +7,7 @@ record Install(Bundle Bundle,string Root,bool Desktop,bool Menu,bool PathAdded,s
 record Edit(string File,string? Before,string? After,int Slot);
 record Journal(Install? Before,Install? After,List<Edit> Edits,string? OldPath,string? NewPath,bool Imported=false);
 record Options(string Action,string Target,bool Desktop=true,bool Menu=true,bool Path=true);
+class LegacyLayoutException(string message):IOException(message);
 class Engine(Package package)
 {
     Profile App=>package.App;
@@ -39,6 +40,7 @@ class Engine(Package package)
         if(app.Preserve.Any(p=>Safe.Eq.Equals(key,p)||key.StartsWith(p+"/",StringComparison.OrdinalIgnoreCase))) return true;
         // Only declarative data. Runtime files and executable scripts remain hash-checked.
         string leaf=Path.GetFileName(key).ToLowerInvariant();
+        if(leaf is "runtime-approval.json" or "runtime-approval.sha256")return true;
         if(leaf is "pyproject.toml" or "cargo.toml" or "nuget.config" or "rust-toolchain.toml" or "setup.cfg" or "_c_ast.cfg")return false;
         if(leaf.EndsWith(".deps.json")||leaf.EndsWith(".runtimeconfig.json"))return false;
         string ext=Path.GetExtension(leaf);
@@ -48,8 +50,15 @@ class Engine(Package package)
         return key.Split('/').Any(s=>s.ToLowerInvariant() is "profiles" or "settings" or "userdata" or "config" or "preferences" or "configs") ||
             System.Text.RegularExpressions.Regex.IsMatch(leaf,@"(^|[._-])(config|preferences?|settings?|presets?|profiles?|user|local|devices|providers?|credentials|secrets?|options|history|bookmarks|workspace|session)([._-]|$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
+    internal static bool Upgrade(Profile prior,Profile next,bool imported,bool changedEngine,bool identical){
+        var from=Version.Parse(prior.Version);
+        var to=Version.Parse(next.Version);
+        if(to!=from)return to>from;
+        return next.Version==prior.Version && (imported && prior.BuildRevision==0 || next.BuildRevision>prior.BuildRevision ||
+            next.BuildRevision==prior.BuildRevision && changedEngine && identical);
+    }
     public bool SameBuild=>State is {} previous && previous.Bundle.App.Version==App.Version &&
-        previous.Bundle.Engine==package.Info.Engine && SamePayload(previous);
+        previous.Bundle.App.BuildRevision==App.BuildRevision && previous.Bundle.Engine==package.Info.Engine && SamePayload(previous);
     bool SamePayload(Install active)=>package.Info.Files.Count==active.Bundle.Files.Count &&
         package.Info.Files.All(p=>active.Bundle.Files.TryGetValue(p.Key,out var value)&&value==p.Value);
     static bool Inside(string child,string parent)=>Safe.Eq.Equals(child,parent)||child.StartsWith(parent+"\\",StringComparison.OrdinalIgnoreCase);
@@ -98,6 +107,10 @@ class Engine(Package package)
         if(o.Action is "install" or "update" or "repair" or "adopt")
             foreach(var dep in App.Components??[])
                 if(dep.Required) Safe.Check(Components.Matches(dep,Components.Locate(dep)),dep.Id);
+        if(App.Id=="multitunneldl" && o.Action is ("update" or "adopt" or "repair") &&
+           package.Info.Files.Keys.Any(k=>k.StartsWith("dist/Windows/",StringComparison.OrdinalIgnoreCase)) &&
+           File.Exists(Safe.Child(root,"Windows/web.config")))
+            throw new LegacyLayoutException("Legacy Windows/web.config detected. Keep the existing folder and migrate to a clean target with the matching profile launcher.");
         bool imported=old==null && o.Action=="update";
         if(imported) old=Baseline.Identify(root,package.Info);
         bool adopt=o.Action=="adopt";
@@ -110,12 +123,10 @@ class Engine(Package package)
             if(move) Safe.Check(old.Bundle.App.AllowMove && !Inside(root,old.Root)&&!Inside(old.Root,root),"Move blocked");
             else Safe.Check(Safe.Eq.Equals(root,old.Root),"Wrong update target");
             if(o.Action=="update"){
-                bool same=App.Version==old.Bundle.App.Version;
-                Safe.Check(Version.Parse(App.Version)>Version.Parse(old.Bundle.App.Version) ||
-                    same && (imported || old.Bundle.Engine!=package.Info.Engine && SamePayload(old)),
+                Safe.Check(Upgrade(old.Bundle.App,App,imported,old.Bundle.Engine!=package.Info.Engine,SamePayload(old)),
                     "Downgrade or unverified same-version replacement");
             }
-            if(o.Action=="repair") Safe.Check(App.Version==old.Bundle.App.Version &&
+            if(o.Action=="repair") Safe.Check(App.Version==old.Bundle.App.Version && App.BuildRevision==old.Bundle.App.BuildRevision &&
                 package.Info.Files.OrderBy(x=>x.Key).SequenceEqual(old.Bundle.Files.OrderBy(x=>x.Key)),"Different payload");
         }
         var bundle=move||remove||o.Action=="integrate"?old!.Bundle:package.Info with {Baselines=null};
@@ -187,6 +198,10 @@ class Engine(Package package)
         }
         var result=remove?null:new Install(bundle,root,o.Desktop,o.Menu,owned,
             move||o.Action=="integrate"?old!.Maintenance:HomeDir+"\\"+Safe.Hash(Package.Self)+".exe");
+        if(result!=null && o.Path && owned && !(updated??"").Split(';').Contains(Bin(result),Safe.Eq)){
+            owned=false;
+            result=result with {PathAdded=false};
+        }
         if(result!=null && o.Path && !owned){
             var bin=Bin(result);
             Safe.Check(bin.IndexOfAny([';','%'])<0);
@@ -198,7 +213,8 @@ class Engine(Package package)
         }
         var journal=new Journal(old,result,edits,original,updated,imported);
         string summary=$"{o.Action} · {old?.Bundle.App.Version} → {result?.Bundle.App.Version}\n{root}\nΔ {edits.Count}   ·   PATH {(updated==original?"=":"Δ")}   ·   {skipped.Count} 🔒\n"+string.Join("\n",skipped.Take(12));
-        if(result!=null)summary+=$"\nDesktop {o.Desktop}   ·   Windows {o.Menu}   ·   PATH {o.Path}\n{Bin(result)}";
+        if(result!=null)summary+=$"\nDesktop {o.Desktop}   ·   Start menu {o.Menu}   ·   PATH {o.Path}\n{Bin(result)}";
+        summary+=$"\nSharedSetup v3 · {App.Id} · {App.Version} (r{App.BuildRevision})";
         if(remove)summary+="\n"+edits.Where(e=>e.Before!=null).Sum(e=>new FileInfo(e.File).Length)+" B\n"+string.Join("\n",edits.Select(e=>e.File));
         if(imported) summary+="\n"+old!.Bundle.App.Version+" · "+prior.Count+" ✓";
         if(o.Action=="update"){

@@ -20,5 +20,8 @@ jobs:
         run: |
           dotnet publish -c Release -o dist -warnaserror
           if ($LASTEXITCODE) { throw 'Build failed' }
+          dotnet run --project tests/Checks.csproj -c Release
+          if ($LASTEXITCODE) { throw 'Checks failed' }
+          ./tests/Test-Six.ps1
           ./Test.ps1
           ./TestMigration.ps1

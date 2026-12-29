@@ -6,6 +6,8 @@ param(
     [Parameter(Mandatory)][string]$Installer,
     [string]$Baseline,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$BaselineSha256,
+    [string]$Cache,
+    [string]$LocalArchive,
     [ValidatePattern('^v[1-9][0-9]*$')][string]$SetupTag,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ReleaseSha256,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$EngineSha256,
@@ -18,7 +20,7 @@ if($SourceSha256 -notmatch '^[0-9a-f]{64}$'){throw 'Source SHA-256 expected'}
 $app=Get-Content -LiteralPath $AppProfile -Raw|ConvertFrom-Json
 $lock="$Installer.lock.json"
 $opts=@{Repository=$Repository}
-foreach($key in 'SetupTag','EngineSha256','ReleaseSha256'){
+foreach($key in 'SetupTag','EngineSha256','ReleaseSha256','LocalArchive','Cache'){
     if($PSBoundParameters.ContainsKey($key)){$opts[$key]=$PSBoundParameters[$key]}
 }
 $reasons=[Collections.Generic.List[string]]::new()

@@ -1,0 +1,88 @@
+#Requires -Version 7.2
+param([string]$Fixtures,[string]$Engine="$PSScriptRoot\..\dist\SharedSetup.exe")
+$ErrorActionPreference='Stop'
+$Engine=(Resolve-Path -LiteralPath $Engine).Path
+$work=Join-Path ([IO.Path]::GetTempPath()) ('SharedSetup-tests-'+[guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($work)
+function Invoke-PlanTest([string]$Exe,[string[]]$Params,[bool]$Reject=$false){
+    if($Params[0] -notin '--plan','--ui-check','--pack','--capabilities','--info'){throw 'Not a planning operation'}
+    $start=[Diagnostics.ProcessStartInfo]::new($Exe)
+    $start.UseShellExecute=$false
+    $start.WindowStyle='Hidden'
+    $log=Join-Path $work 'log.txt'
+    [IO.File]::Delete($log)
+    $start.Environment['SHAREDSETUP_REPORT']=$log
+    foreach($arg in $Params){$start.ArgumentList.Add($arg)}
+    $job=[Diagnostics.Process]::Start($start)
+    if(!$job.WaitForExit(180000)){throw 'Test timeout'}
+    $msg=if(Test-Path -LiteralPath $log){[IO.File]::ReadAllText($log)}
+    if(($job.ExitCode -ne 0) -ne $Reject){throw "Unexpected result $Params $msg"}
+    if($Reject -and !$msg){throw 'Expected diagnostic'}
+}
+try{
+    foreach($id in 'llm','phi','mining-fleet','multitunneldl','suite','dna'){
+        if(Test-Path -LiteralPath "$env:LOCALAPPDATA\SharedSetup\v1\$id\state.json"){throw "Existing receipt for $id. Run on a clean test account."}
+        $exe="$work\$id.exe"
+        $profile="$work\app.json"
+        if($Fixtures){
+            $dir=(Resolve-Path -LiteralPath (Join-Path $Fixtures $id)).Path
+            $app=Get-Content "$dir\profile.json" -Raw|ConvertFrom-Json
+            $original=$app.Id
+            $app.Id=$id
+            $app | Add-Member -NotePropertyName BuildRevision -NotePropertyValue 1 -Force
+            $app|ConvertTo-Json -Depth 15|Set-Content $profile
+            $baseline="$work\origins.json"
+            ([IO.File]::ReadAllText("$dir\origins.json")).Replace($original,$id)|Set-Content $baseline
+            Invoke-PlanTest $Engine @('--pack',$profile,"$dir\new",$exe,$baseline,(Get-FileHash $baseline).Hash)
+            Invoke-PlanTest $exe @('--plan','update',"$dir\previous")
+            Invoke-PlanTest $exe @('--plan','adopt',"$dir\new")
+        }else{
+            $dir="$work\payload"
+            [void][IO.Directory]::CreateDirectory($dir)
+            if($id -eq 'multitunneldl'){
+                [void][IO.Directory]::CreateDirectory("$dir\dist\Windows")
+                'demo'|Set-Content "$dir\dist\Windows\demo.dat"
+            }
+            'Example'|Set-Content "$dir\demo.exe"
+            'License text'|Set-Content "$dir\LICENSE"
+            @{Id=$id;Name="Test $id";Folder="Demo-$id";Version='1.0.0';BuildRevision=1;Entry='demo.exe';Preserve=@('Profiles');Licenses=@('LICENSE')}|ConvertTo-Json|Set-Content $profile
+            Invoke-PlanTest $Engine @('--pack',$profile,$dir,$exe)
+            Invoke-PlanTest $exe @('--plan','adopt',$dir)
+            if($id -eq 'multitunneldl'){
+                [void][IO.Directory]::CreateDirectory("$dir\Windows")
+                'custom'|Set-Content "$dir\Windows\web.config"
+                Invoke-PlanTest $exe @('--plan','adopt',$dir) $true
+                if((Get-Content "$work\log.txt" -Raw) -notmatch 'Legacy Windows/web.config' -or
+                    (Get-Content "$dir\Windows\web.config") -cne 'custom'){throw 'Legacy conflict handling failed'}
+                [IO.File]::Delete("$dir\Windows\web.config")
+            }
+        }
+        Invoke-PlanTest $exe @('--plan','install',"$work\empty")
+        Invoke-PlanTest $exe @('--plan','update',"$work\empty") $true
+        Invoke-PlanTest $exe @('--ui-check')
+        Invoke-PlanTest $exe @('--capabilities',"$work\status.json")
+        $json=[IO.File]::ReadAllText("$work\status.json")
+        $s=($json|ConvertFrom-Json).sharedSetupV3
+        if($json -match '\\' -or $s.appId -cne $id -or $s.schema -ne 3 -or $s.verified -ne $false -or !$s.roles.Count){throw 'Capability mismatch'}
+        $lock=Get-Content "$exe.lock.json" -Raw|ConvertFrom-Json
+        if($lock.buildRevision -ne 1 -or $lock.setupVersion -cne 'v3' -or (Get-FileHash $exe).Hash -ne $lock.installerDigest){throw 'Invalid lock'}
+        if(!$Fixtures -and $id -eq 'llm'){
+            $stream=[IO.File]::Open($exe,'Open','ReadWrite')
+            try{
+                $stream.Position=(Get-Item $exe).Length-60
+                $b=$stream.ReadByte()
+                $stream.Position--
+                $stream.WriteByte($b -bxor 1)
+            }finally{$stream.Dispose()}
+            Invoke-PlanTest $exe @('--info',"$work\corrupt.json") $true
+            if((Get-Content "$work\log.txt" -Raw) -notmatch 'checksum mismatch'){throw 'Checksum was not checked'}
+        }
+        Write-Output "$id OK $($s.roles -join ',') $($s.approval)"
+        [IO.File]::Delete($exe)
+    }
+}finally{
+    $actual=(Resolve-Path -LiteralPath $work).Path
+    if($actual -eq $work -and [IO.Path]::GetFileName($actual) -match '^SharedSetup-tests-[0-9a-f]{32}$' -and [IO.Directory]::GetParent($actual).FullName -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath())){
+        Remove-Item -LiteralPath $actual -Recurse -Force
+    }
+}

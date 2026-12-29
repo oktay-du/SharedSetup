@@ -1,8 +1,8 @@
-# Windows upgrade contract for v2
+# Windows upgrade contract for v3
 
 ## Existing SharedSetup installs
 
-Keep the same product ID, display name and three-part application version scheme. Windows setup recognizes the v1 receipt at its established per-user location. Run the new installer outside the program directory. Update uses the registered location. A same-version transition between engine builds requires an identical payload. Replacing program bytes for an already registered product requires a newer application version. Rollback restores the prior program and maintenance registration.
+Keep the same product ID, display name and three-part application version scheme. Windows setup recognizes the v1 receipt at its established per-user location. Run the new installer outside the program directory. Update uses the registered location. A same-version engine refresh requires an identical payload and revision. For new program bytes, increase the application version or increment the optional integer BuildRevision. A missing revision means zero. A lower revision of the same version cannot replace a registered app. Rollback restores the prior program and maintenance registration.
 
 ## Older program folders
 

@@ -8,4 +8,5 @@ dist/
 *.pfx
 *.key
 .env
+local.json
 private/

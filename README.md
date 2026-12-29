@@ -1,8 +1,8 @@
 # SharedSetup
 
-This tree contains the v2 engine. Consumer builds resolve the latest stable asset unless you pin a version and both of its hashes. For a private build, extract the candidate archive and use its engine directly.
+Windows packaging teams can now review [machine-wide Python approval and offline builds](V3.md). The resolver uses the latest stable engine by default. To reproduce a build, pin the engine tag and both SHA-256 values.
 
-Build a single Windows x64 installer from a clean application folder and a JSON profile. The same executable opens setup and maintenance in German, English or Turkish. Each application has its own version and installation record. The engine uses independent tags such as `v1` and `v2`.
+Build a single Windows x64 installer from a clean application folder and a JSON profile. The same executable opens setup and maintenance in German, English or Turkish. Each application has its own version and installation record. The engine uses independent tags such as `v1` and `v3`.
 
 ## Package an app
 
@@ -28,7 +28,7 @@ The resolver selects the latest stable engine once per build. It verifies the ar
 For Windows GitHub Actions, call the composite action from a trusted workflow. Supply the approved payload and an output path outside it. Use a source archive created from the exact build revision. Keep locks in a private build cache.
 
 ```yaml
-- uses: oktay-du/SharedSetup/.github/actions/package@v2
+- uses: oktay-du/SharedSetup/.github/actions/package@v3
   with:
     profile: packaging/profile.json
     payload: dist/app
@@ -78,7 +78,7 @@ Use PowerShell Start-Process with -Wait -PassThru. Check the exit code of every 
 | `--apply uninstall D:\Apps\Editor --confirm --remove-program` | Remove managed program files |
 | `--apply rollback D:\Apps\Editor --confirm` | Recover the recorded transaction |
 
-Other actions are adopt, repair, integrate and move. Adopt and repair require --accept. Supply --no-links and --no-path to disable those integrations. Use the GUI for interactive review. Run setup only from a trusted source. Hashes detect changes. Publisher authentication requires a separate trusted distribution channel. The v2 footer assumes a finished executable. Distribute detached signatures separately.
+Other actions are adopt, repair, integrate and move. Adopt and repair require --accept. Supply --no-links and --no-path to disable those integrations. Use the GUI for interactive review. Run setup only from a trusted source. Hashes detect changes. Publisher authentication requires a separate trusted distribution channel. The v3 footer assumes a finished executable. Distribute detached signatures separately.
 
 ## Build and test
 

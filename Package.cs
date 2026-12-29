@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace SharedSetup;
 
 record Profile(string Id,string Name,string Version,string Folder,string Entry,
-               string[] Licenses,string[] Preserve,bool AllowMove=false,Dependency[]? Components=null)
+               string[] Licenses,string[] Preserve,bool AllowMove=false,Dependency[]? Components=null,int BuildRevision=0)
 {
     [System.Text.Json.Serialization.JsonIgnore] public string Default => Folder==@"C:\AI"?Folder:Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs",Folder);
@@ -15,6 +15,7 @@ record Profile(string Id,string Name,string Version,string Folder,string Entry,
     {
         Safe.Check(Regex.IsMatch(Id,@"\A[a-z][a-z0-9-]{0,62}\z") && Name.Length<=75);
         Safe.Leaf(Name);
+        Safe.Check(BuildRevision>=0);
         Safe.Check(Regex.IsMatch(Version,@"\A\d+\.\d+\.\d+\z") && System.Version.TryParse(Version,out _));
         if(Folder!=@"C:\AI") Safe.Leaf(Folder);
         Safe.Relative(Entry);
@@ -99,7 +100,14 @@ static class Safe
 record Bundle(Profile App,Dictionary<string,string> Files,string Engine,Baseline[]? Baselines=null);
 class Package : IDisposable
 {
-    const string Tag="SharedSetup-v2!";
+    const string Tag="SharedSetup-v3!";
+    public static bool Packed(){
+        using var s=File.OpenRead(Self);
+        s.Seek(-Tag.Length,SeekOrigin.End);
+        var bytes=new byte[Tag.Length];
+        s.ReadExactly(bytes);
+        return Encoding.ASCII.GetString(bytes)==Tag;
+    }
     public static string Self=>Environment.ProcessPath!;
     public static void Pack(string profile,string source,string output,string? inventory=null,string? pin=null)
     {
@@ -107,7 +115,7 @@ class Package : IDisposable
             UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow})!;
         app.Validate();
         var origins=Baseline.Load(inventory,pin,app);
-        var root=Safe.Root(source);
+        var root=Safe.Root(Path.GetFullPath(source));
         var target=Path.GetFullPath(output);
         Safe.Check(!target.StartsWith(root+"\\",StringComparison.OrdinalIgnoreCase) && !File.Exists(target) && !File.Exists(target+".lock.json") && !Path.GetFullPath(profile).StartsWith(root+"\\",StringComparison.OrdinalIgnoreCase));
         var files=new Dictionary<string,string>(Safe.Eq);
@@ -148,7 +156,7 @@ class Package : IDisposable
                 f.Write(Encoding.ASCII.GetBytes(Tag));
             }
             File.Move(tmp,target);
-            Safe.Save(target+".lock.json",new {setupVersion="v2",baselineDigest=pin,setupDigest=Safe.Hash(Self),
+            Safe.Save(target+".lock.json",new {setupVersion="v3",buildRevision=app.BuildRevision,baselineDigest=pin,setupDigest=Safe.Hash(Self),
                 profileDigest=Safe.Hash(profile),installerDigest=Safe.Hash(target),
                 payloadDigest=Safe.Hash(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(files)))});
         } finally { if(File.Exists(tmp)) File.Delete(tmp); }
@@ -166,9 +174,15 @@ class Package : IDisposable
         var hash=reader.ReadBytes(32);
         long offset=reader.ReadInt64();
         Safe.Check(Encoding.ASCII.GetString(reader.ReadBytes(Tag.Length))==Tag && offset>0 && offset<end,"Use --pack <profile.json> <payload> <output.exe>");
-        file.Position=offset;
+        file.Position=0;
         using var h=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buf=new byte[131072];
+        while(file.Position<offset){
+            int n=file.Read(buf,0,(int)Math.Min(buf.Length,offset-file.Position));
+            if(n==0) throw new EndOfStreamException();
+            h.AppendData(buf,0,n);
+        }
+        var engine=Convert.ToHexString(h.GetHashAndReset());
         while(file.Position<end){
             int n=file.Read(buf,0,(int)Math.Min(buf.Length,end-file.Position));
             if(n==0) throw new EndOfStreamException();
@@ -179,11 +193,15 @@ class Package : IDisposable
         zip=new ZipArchive(file,ZipArchiveMode.Read,true);
         using var meta=zip.GetEntry(".sharedsetup")!.Open();
         Info=JsonSerializer.Deserialize<Bundle>(meta)!;
+        Safe.Check(Info.Engine==engine,"Engine checksum mismatch");
         App.Validate();
         foreach(var b in Info.Baselines??[])b.Validate(App);
         var keys=new HashSet<string>(Safe.Eq);
         foreach(var key in Info.Files.Keys){Safe.Relative(key);Safe.Check(keys.Add(key) && !Safe.Eq.Equals(key,".sharedsetup"));}
         Safe.Check(keys.Contains(App.Entry)&&zip.Entries.Count==keys.Count+1);
+        var names=new HashSet<string>(zip.Entries.Select(e=>e.FullName),StringComparer.Ordinal);
+        Safe.Check(names.Count==zip.Entries.Count && Info.Files.Keys.All(names.Contains) &&
+            App.Licenses.All(names.Contains) && names.Contains(App.Entry),"Archive index mismatch");
     }
     public string License(string name){
         using var s=zip.GetEntry(name)!.Open();
