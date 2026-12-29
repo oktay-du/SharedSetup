@@ -1,5 +1,11 @@
 # SharedSetup
 
+[![SharedSetup · One installer for the life of an app.](docs/images/setup-cover.png)](https://oktay-du.github.io/SharedSetup/)
+
+Turn an application folder and a JSON profile into a Windows x64 installer. The same file handles updates, repair, moves and removal.
+
+[Project website](https://oktay-du.github.io/SharedSetup/) · [Latest stable release](https://github.com/oktay-du/SharedSetup/releases/latest) · [Upgrade guide](UPGRADE.md)
+
 Windows packaging teams can now review [machine-wide Python approval and offline builds](V3.md). The resolver uses the latest stable engine by default. To reproduce a build, pin the engine tag and both SHA-256 values.
 
 Build a single Windows x64 installer from a clean application folder and a JSON profile. The same executable opens setup and maintenance in German, English or Turkish. Each application has its own version and installation record. The engine uses independent tags such as `v1` and `v3`.
@@ -44,7 +50,8 @@ Set a scheduled build check and include the resolved engine digest in the app bu
 |---|---|
 | Id | Permanent lowercase identifier starting with a letter. Use digits and hyphens as needed. |
 | Name | Stable display name for the Start menu and Desktop. |
-| Version | Three numeric parts. Updates require a higher version. |
+| Version | Three numeric parts. Advance this for a new app version. |
+| BuildRevision | Optional integer, default zero. Increase it to change the payload at the same app version. |
 | Folder | Suggested folder name under the current user's Programs directory. |
 | Entry | Relative GUI executable. Use forward slashes. Its folder is used for PATH. |
 | Licenses | Required offline texts in the payload. Include third-party notices. |
@@ -53,6 +60,14 @@ Set a scheduled build check and include the resolved engine digest in the app bu
 | Components | Optional list of shared file dependencies. |
 
 Use only redistributable files from a trusted build. All files in the supplied directory are included. Keep profiles, test results, signing material and development data outside it. Review license terms for each program prior to distribution.
+
+## Installer tour
+
+The preview uses a sample editor. Machine-wide Python approval is optional and requires a separate administrator decision. The installer does not grant it automatically.
+
+![SharedSetup · destination and shortcuts, package contents, installation plan](docs/images/setup-walkthrough.gif)
+
+[Destination and shortcuts](docs/images/setup-view-1.png) · [Package contents](docs/images/setup-view-2.png) · [Installation plan](docs/images/setup-view-3.png)
 
 ## Maintenance
 
