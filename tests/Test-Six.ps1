@@ -67,9 +67,20 @@ try{
         $lock=Get-Content "$exe.lock.json" -Raw|ConvertFrom-Json
         if($lock.buildRevision -ne 1 -or $lock.setupVersion -cne 'v3' -or (Get-FileHash $exe).Hash -ne $lock.installerDigest){throw 'Invalid lock'}
         if(!$Fixtures -and $id -eq 'llm'){
-            $stream=[IO.File]::Open($exe,'Open','ReadWrite')
+            # Windows can hold the image mapping briefly after the child exits.
+            # Only retry a sharing violation, never a failed integrity assertion.
+            $stream=$null
+            for($attempt=0;$attempt -lt 21;$attempt++){
+                try{
+                    $stream=[IO.File]::Open($exe,'Open','ReadWrite')
+                    break
+                }catch [System.IO.IOException]{
+                    if(($_.Exception.GetBaseException().HResult -band 0xffff) -ne 32 -or $attempt -eq 20){throw}
+                    Start-Sleep -Milliseconds 150
+                }
+            }
             try{
-                $stream.Position=(Get-Item $exe).Length-60
+                $stream.Position=$stream.Length-60
                 $b=$stream.ReadByte()
                 $stream.Position--
                 $stream.WriteByte($b -bxor 1)
