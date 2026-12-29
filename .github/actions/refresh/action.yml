@@ -1,0 +1,56 @@
+name: Refresh a Windows setup
+description: Repackage an approved Windows app with the latest stable SharedSetup
+inputs:
+  token:
+    description: Read-only access to workflow runs and releases
+    required: true
+  force:
+    description: Recreate a candidate even if an earlier run passed
+    default: 'false'
+  archive-passphrase:
+    description: Optional repository secret for encrypted candidate retention
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Check approved release and test the installer
+      id: verify
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        FORCE_REBUILD: ${{ inputs.force }}
+      run: python -B -E -s "$env:GITHUB_ACTION_PATH/../../../automation/ci.py"
+    - name: Prepare private candidate
+      if: steps.verify.outputs.built == 'yes'
+      id: store
+      shell: pwsh
+      env:
+        ARCHIVE_PASSPHRASE: ${{ inputs.archive-passphrase }}
+        REPO_PRIVATE: ${{ github.event.repository.private }}
+      run: python -B -E -s "$env:GITHUB_ACTION_PATH/../../../automation/ci.py" store
+    - name: Keep encrypted build
+      if: steps.store.outputs.kind == 'encrypted'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: setup-candidate-encrypted
+        path: ${{ runner.temp }}/verified-setup/candidate.zip.gpg
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0
+    - name: Keep private repository build
+      if: steps.store.outputs.kind == 'private' && github.event.repository.private == true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: setup-candidate
+        path: ${{ runner.temp }}/verified-setup/candidate/
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0
+    - name: Record verified inputs
+      if: steps.verify.outputs.receipt != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: ${{ steps.verify.outputs.receipt }}
+        path: ${{ runner.temp }}/verified-setup/receipt.json
+        if-no-files-found: error
+        retention-days: 90

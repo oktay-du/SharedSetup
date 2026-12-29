@@ -1,0 +1,27 @@
+name: Notify SharedSetup consumers
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  notify:
+    if: github.repository == 'oktay-du/SharedSetup' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'release' && !github.event.release.prerelease))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [AI-Suite, MultiTunnelDL, Mining-Fleet-Suite, DNA-Workbench-Suite, llm-autotune-bot, phi-silica-rtx-app]
+    steps:
+      - name: Request a read-only build on the default branch
+        env:
+          GH_TOKEN: ${{ secrets.SHAREDSETUP_DISPATCH_TOKEN }}
+          PROJECT: ${{ matrix.project }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No dispatch credential configured. The consumer schedule remains independent."
+            exit 0
+          fi
+          gh workflow run sharedsetup.yml --repo "oktay-du/$PROJECT" --ref main -f force=false
