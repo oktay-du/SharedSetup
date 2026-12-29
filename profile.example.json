@@ -1,0 +1,17 @@
+{
+  "Id": "example-editor",
+  "Name": "Example Editor",
+  "Version": "1.0.0",
+  "Folder": "ExampleEditor",
+  "Entry": "Editor.exe",
+  "Licenses": [
+    "LICENSE",
+    "THIRD_PARTY.md"
+  ],
+  "Preserve": [
+    "settings.json",
+    "Profiles",
+    "Documents"
+  ],
+  "AllowMove": false
+}

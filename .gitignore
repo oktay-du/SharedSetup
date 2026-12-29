@@ -1,0 +1,11 @@
+bin/
+obj/
+dist/
+*.user
+*.lock.json
+*.exe
+*.zip
+*.pfx
+*.key
+.env
+private/

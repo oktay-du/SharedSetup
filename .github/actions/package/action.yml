@@ -1,0 +1,36 @@
+name: Package Windows x64
+description: Resolve the stable SharedSetup release and create a Windows setup file
+inputs:
+  profile:
+    description: Application profile
+    required: true
+  payload:
+    description: Clean application publish folder
+    required: true
+  output:
+    description: Output executable
+    required: true
+  source:
+    description: Source archive SHA-256
+    required: true
+  inventory:
+    description: Optional trusted old release inventory
+    default: ''
+  inventory-sha256:
+    description: Independently reviewed inventory SHA-256
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      env:
+        APP_FILE: ${{ inputs.profile }}
+        APP_CONTENT: ${{ inputs.payload }}
+        APP_EXE: ${{ inputs.output }}
+        APP_SOURCE_HASH: ${{ inputs.source }}
+        OLD_INVENTORY: ${{ inputs.inventory }}
+        OLD_SHA: ${{ inputs.inventory-sha256 }}
+      run: |
+        $migration=@{}
+        if($env:OLD_INVENTORY -or $env:OLD_SHA){$migration=@{Baseline=$env:OLD_INVENTORY;BaselineSha256=$env:OLD_SHA}}
+        & "$env:GITHUB_ACTION_PATH/../../../Pack.ps1" -AppProfile $env:APP_FILE -Payload $env:APP_CONTENT -Output $env:APP_EXE -SourceSha256 $env:APP_SOURCE_HASH @migration
