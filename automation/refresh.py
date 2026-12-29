@@ -138,6 +138,18 @@ def pack(seed, seed_hash, repo, release, archive, out, *, expected_version=None)
         require(len(matches) == 1 and matches[0].file_size <= 300 * BUF, "Invalid engine")
         with z.open("SharedSetup.exe") as stream:
             engine = hashlib.file_digest(stream, "sha256").hexdigest()
+        notices = []
+        for pattern in (
+            "LICENSE",
+            "DESKTOP-RUNTIME-LICENSE.txt",
+            "DOTNET-LICENSE.txt",
+            "DOTNET-THIRD-PARTY-NOTICES.txt",
+        ):
+            require(
+                z.namelist().count(pattern) == 1 and z.getinfo(pattern).file_size < 8 * BUF,
+                "Runtime notice missing",
+            )
+            notices.append(pattern.encode("ascii") + b"\n" + z.read(pattern))
     product = PRODUCTS[repo]
     require(not out.exists(), "Use a fresh output directory")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -226,8 +238,12 @@ def pack(seed, seed_hash, repo, release, archive, out, *, expected_version=None)
         require((current.get("Baselines") or []) == (meta.get("Baselines") or []), "Migration data changed")
         lock["appSourceDigestKind"] = "approved-installer-sha256"
         write(lock_file, lock)
+        license_file = result / "SharedSetup-LICENSES.txt"
+        license_file.write_bytes(b"\n\n".join(notices))
         (result / "SHA256SUMS.txt").write_text(
-            "".join(f"{sha(p)}  {p.name}\n" for p in (exe, lock_file)), encoding="ascii", newline="\n"
+            "".join(f"{sha(p)}  {p.name}\n" for p in (exe, lock_file, license_file)),
+            encoding="ascii",
+            newline="\n",
         )
         result.rename(out)
         return lock

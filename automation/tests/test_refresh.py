@@ -18,7 +18,7 @@ A = "b" * 64
 B = "c" * 64
 
 
-def release(name, tag="v3", digest=H):
+def release(name, tag="v3", digest=ci.V3):
     return {
         "tag_name": tag,
         "prerelease": False,
@@ -71,7 +71,7 @@ class RefreshTests(unittest.TestCase):
             version, meta = core.unpack(self.source, digest, product, dest)
             self.assertEqual((version, meta["App"]["Id"]), (2, product))
             name = repo.lower() + "-1.2.3-x64.exe"
-            self.assertEqual(ci.asset_for(release(name, "v1.2.3"), repo), (name, H))
+            self.assertEqual(ci.asset_for(release(name, "v1.2.3", H), repo), (name, H))
 
     def test_engine_only_and_idempotence(self):
         for repo in core.PRODUCTS:
@@ -90,7 +90,7 @@ class RefreshTests(unittest.TestCase):
 
     def test_release_validation(self):
         good = release(core.ASSET)
-        self.assertEqual(ci.asset_for(good), (core.ASSET, H))
+        self.assertEqual(ci.asset_for(good), (core.ASSET, ci.V3))
         for bad in (
             release(core.ASSET, "v4-rc1"),
             release(core.ASSET, "v0"),

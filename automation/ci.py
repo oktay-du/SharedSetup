@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from engine import V3
 from refresh import ASSET, MAX_BYTES, PRODUCTS, UPSTREAM, pack, require, sha, write
 
 MARKER = re.compile(r"checked-(v[1-9]\d{0,8})-([a-f0-9]{64})-([a-f0-9]{64})")
@@ -74,6 +75,7 @@ def asset_for(release, app=None):
     require(re.fullmatch(r"sha256:[a-f0-9]{64}", asset["digest"] or ""), "GitHub digest required")
     if app is None:
         require(asset["name"] == ASSET, "Unexpected archive name")
+        require(tag != "v3" or asset["digest"][7:] == V3, "Changed v3 release")
     return asset["name"], asset["digest"][7:]
 
 
@@ -186,7 +188,7 @@ def store_candidate():
     work = Path(os.environ["RUNNER_TEMP"]) / "verified-setup"
     key = os.environ.pop("ARCHIVE_PASSPHRASE", "")
     if not key:
-        if os.environ.get("REPO_PRIVATE") == "true":
+        if os.environ.get("REPO_PRIVATE", "").lower() == "true":
             output("kind", "private")
         else:
             print("::warning::Public repository. Only the checksum receipt will be retained.")
