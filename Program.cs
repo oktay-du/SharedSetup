@@ -16,6 +16,13 @@ static class Program
                 Application.Run(overview);
                 return 0;
             }
+            if(args is ["--python-packages" or "--python-packages-check"]){
+                ApplicationConfiguration.Initialize();
+                if(args[0]=="--python-packages-check"){
+                    for(int i=0;i<3;i++){using var test=new PythonPackages(i);test.Exercise();}
+                }else{using var window=new PythonPackages();Application.Run(window);}
+                return 0;
+            }
             if(args is ["--python-ui" or "--python-ui-check"]){
                 ApplicationConfiguration.Initialize();
                 using var dialog=new MachineDialog(args[0]=="--python-ui");
@@ -241,6 +248,10 @@ class Wizard:Form
         Back(HomePage);
         list.Add(Line(pkg.App.Name+"  ·  "+pkg.App.Version+"  ·  "+pkg.Info.Files.Count+" "+T("files","Dateien","dosya")));
         var roles=PythonRoles.Roles(pkg.App.Id);
+        list.Add(Btn(T("Check Pythons…","Pythons prüfen…","Python ortamlarını denetle…"),()=>{
+            using var dialog=new PythonPackages(lang);
+            dialog.ShowDialog(this);
+        }));
         if(roles.Length>0)list.Add(Btn(T("Python details…","Python-Details…","Python ayrıntıları…"),()=>{
             using var dialog=new MachineDialog(false,lang);
             dialog.ShowDialog(this);

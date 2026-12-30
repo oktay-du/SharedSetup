@@ -10,6 +10,7 @@ sealed class MachineDialog:Form
     readonly TextBox details=new(){Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
         BackColor=Color.FromArgb(21,40,43),ForeColor=Color.WhiteSmoke,BorderStyle=BorderStyle.None,Font=new Font("Consolas",10)};
     readonly Button allow=new(){AutoSize=true},remove=new(){AutoSize=true},close=new(){AutoSize=true};
+    readonly Button packages=new(){AutoSize=true,ForeColor=Color.Black,BackColor=Color.Aquamarine};
     readonly MachineStore store=new();
     readonly bool editable;
     string? pin,active;
@@ -27,6 +28,8 @@ sealed class MachineDialog:Form
         var top=new FlowLayoutPanel{Dock=DockStyle.Top,Height=50};
         var bottom=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=66,AutoScroll=true};
         top.Controls.Add(language);
+        top.Controls.Add(packages);
+        packages.Click+=(_,_)=>{using var dialog=new PythonPackages(language.SelectedIndex);dialog.ShowDialog(this);};
         bottom.Controls.AddRange([close,allow,remove]);
         Controls.AddRange([details,top,bottom]);
         foreach(var b in new[]{close,allow,remove}){
@@ -46,6 +49,7 @@ sealed class MachineDialog:Form
     void Reload(){
         Text="SharedSetup v3 · "+T("Machine Python","Python für alle Benutzer","Sistem Python");
         close.Text=T("Close","Schließen","Kapat");
+        packages.Text=T("Check Pythons…","Pythons prüfen…","Python ortamlarını denetle…");
         allow.Text=T("Approve for all users…","Für alle Benutzer freigeben…","Tüm kullanıcılar için onayla…");
         remove.Text=T("Revoke…","Widerrufen…","İptal et…");
         allow.Enabled=remove.Enabled=false;

@@ -15,4 +15,8 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
   <ItemGroup><Compile Remove="tests/**/*.cs" /></ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="automation/python_extras.py" LogicalName="python_extras.py" />
+    <EmbeddedResource Include="automation/python-catalog.json" LogicalName="python-catalog.json" />
+  </ItemGroup>
 </Project>

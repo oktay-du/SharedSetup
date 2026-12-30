@@ -1,0 +1,144 @@
+{
+  "format": 1,
+  "revision": 1,
+  "tested": "2026-12-30",
+  "default": "3.14.11",
+  "profiles": {
+    "base": {
+      "title": "Windows Python",
+      "owner": "Python Software Foundation",
+      "python": [
+        "3.14"
+      ],
+      "extras": [
+        "orjson",
+        "msgspec",
+        "rapidfuzz",
+        "zstandard",
+        "isal"
+      ]
+    },
+    "comfy": {
+      "title": "ComfyUI Desktop",
+      "owner": "ComfyUI Desktop installer",
+      "python": [
+        "3.13",
+        "3.14"
+      ],
+      "extras": [
+        "orjson",
+        "msgspec",
+        "zstandard",
+        "isal"
+      ]
+    },
+    "studio": {
+      "title": "Unsloth Studio",
+      "owner": "Unsloth Studio installer",
+      "python": [
+        "3.13",
+        "3.14"
+      ],
+      "extras": [
+        "orjson",
+        "msgspec",
+        "isal"
+      ]
+    },
+    "training": {
+      "title": "Unsloth Training",
+      "owner": "Existing training environment",
+      "python": [
+        "3.14"
+      ],
+      "extras": [
+        "orjson",
+        "msgspec",
+        "isal"
+      ]
+    },
+    "voice": {
+      "title": "Locally Uncensored Voice",
+      "owner": "Voice installer",
+      "python": [
+        "3.12"
+      ],
+      "extras": [
+        "orjson",
+        "msgspec",
+        "isal"
+      ]
+    },
+    "musubi": {
+      "title": "Locally Uncensored Musubi",
+      "owner": "Locally Uncensored Musubi installer",
+      "python": [
+        "3.12"
+      ],
+      "extras": [
+        "orjson",
+        "msgspec",
+        "isal"
+      ]
+    },
+    "invoke": {
+      "title": "InvokeAI",
+      "owner": "InvokeAI installer",
+      "python": [
+        "3.12"
+      ],
+      "extras": [
+        "orjson",
+        "msgspec",
+        "isal"
+      ]
+    }
+  },
+  "packages": {
+    "orjson": {
+      "pin": "3.13.0",
+      "sha256": {
+        "3.12": "b571236d8393edcd3236e07423f762bfcf571f852aad667a3bce9e7b755e0790",
+        "3.13": "4ee06e53b998c71ce3eb93b86222912fdd9dcced685ac64d4525d36fac338ea4",
+        "3.14": "6adcaa85d79977659a448b4123a88eb33511a11ed2db243535ad7ea88a6668e0"
+      },
+      "purpose": "JSON export"
+    },
+    "msgspec": {
+      "pin": "0.23.0",
+      "sha256": {
+        "3.12": "4ea6a15d78dbb61b38ed786913ffde142b2c776c0d8ae517f2419aa3c9e299f9",
+        "3.13": "290624a74fe844a21f01c0b4239561aaea8a7a1fa291c1433d73a40079c4a53f",
+        "3.14": "2830b00aa61857a306e692ea3579bc6dc59b3957dd3dedac9f143ea922a555cb"
+      },
+      "purpose": "Structured settings and typed messages"
+    },
+    "rapidfuzz": {
+      "pin": "4.0.1",
+      "sha256": {
+        "3.12": "fbd24a5401095d25a24de48797d675b1771b178b5c708f0e133b23896348d3d1",
+        "3.13": "ab6a03146411f100176a2b3bfaa7eb2b5ad429738f36f72a1a7f2bc850f270a9",
+        "3.14": "e2b762c7cb3e73c1cecc3234ae1138b562fa2a0ae3dc5ecbf01901a98f5ac101"
+      },
+      "purpose": "Fuzzy text matching"
+    },
+    "zstandard": {
+      "pin": "0.26.0",
+      "sha256": {
+        "3.12": "9e8bab3f46895deceff6f1476d06023c691ba4915d3b40f593a93af30621212a",
+        "3.13": "48e60b83d172f2f47223d906937d8a82e59c03cee79edea749e2cd90cb679f9d",
+        "3.14": "df8111f0f6c215fd9adc7dca90249d72a6e01d34b190f0ee0f49d04cdab23e8e"
+      },
+      "purpose": "Compressed archives"
+    },
+    "isal": {
+      "pin": "1.9.1",
+      "sha256": {
+        "3.12": "0646bbf6f95bf440971b0dca81f008c5cd539db1dd252fb3eff9716128588c2f",
+        "3.13": "2ddd321a6b61745220fa0371fe99ec6a0e397e3520994add5ef0755b363a01ce",
+        "3.14": "242b472da5e9613acdbb51c4b42e15f62c64758c600fd094196c2b83ad5e461f"
+      },
+      "purpose": "Fast gzip transfers"
+    }
+  }
+}

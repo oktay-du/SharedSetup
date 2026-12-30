@@ -22,6 +22,8 @@ jobs:
         run: |
           dotnet publish -c Release -o dist -warnaserror
           if ($LASTEXITCODE) { throw 'Build failed' }
+          $ui = Start-Process -FilePath ./dist/SharedSetup.exe -ArgumentList '--python-packages-check' -Wait -PassThru -WindowStyle Hidden
+          if ($ui.ExitCode) { throw 'Python packages UI check failed' }
           dotnet run --project tests/Checks.csproj -c Release
           if ($LASTEXITCODE) { throw 'Checks failed' }
           ./tests/Test-Six.ps1
