@@ -20,6 +20,8 @@ This page describes the source build. Existing releases do not acquire a new dia
 |---|---|---|
 | Windows Python | 3.14 | orjson, msgspec, rapidfuzz, zstandard, isal |
 | ComfyUI Desktop | 3.13, 3.14 | orjson, msgspec, zstandard, isal |
+| Cross-device training | Both backends completed eight runs of 32 steps each per GPU on two GPU generations. All runs used the same initial weights and 13 matching package versions, including Torch 2.17.0.dev20261228+cu135, Transformers 5.27.1, PyArrow 24.0.0 and regex 2026.12.23. | Keep these pins scoped to the tested profile. Check the installed version and the runtime backend separately. |
+| ComfyUI | SD 1.5 ran in FP16 and BF16 with Torch 2.10.0+cu130, 2.14.1+cu132, 2.16.0+cu132 and 2.17.0.dev20261228+cu135. The first used Python 3.13.12 and the others used 3.14.11. | Check the UNet precision, run an image twice with a fixed seed and compare the results. Test Torchvision on the GPU before reusing a different package directory. |
 | Unsloth Studio | 3.13, 3.14 | orjson, msgspec, isal |
 | Unsloth Training | 3.14 | orjson, msgspec, isal |
 | Locally Uncensored Voice | 3.12 | orjson, msgspec, isal |
@@ -60,6 +62,26 @@ These are observations from selected local workloads. They are not vendor suppor
 | Semgrep and Checkov | CPython 3.14.11 with private per-process dependency paths | Rule tests passed. Keep incompatible click, schema, packaging and networking libraries out of the global import path. |
 
 An interpreter may serve multiple package sets. Count distinct base installations, active venvs and embedded runtimes separately. A uniform version number does not make private runtimes interchangeable.
+
+### How to validate a mixed Windows installation
+
+Record the executable, Python version, JIT status, distribution versions, imported module paths and the device selected by each workload. Run `python -m pip check` through the same launcher. Test again after the application has imported its own libraries. A launcher can change search paths, and an application can substitute a compatibility module during import.
+
+The following results come from Windows x64 test runs. These are compatibility observations. **Check Pythons** installs only the extras in the reviewed catalog. It does not install these model packages, edit application code or select a GPU backend.
+
+| Workload | What passed | What to keep separate or retry |
+| --- | --- | --- |
+| Unsloth training | CPython 3.14.11 with JIT, Unsloth 2026.12.17, Zoo 2026.12.15, TRL 1.20.0 and datasets 5.2.0 on the cu135 nightly. Adapter save, reload and generation passed on two GPU generations. | The nightly is outside the declared Torch ranges. Retain the cu132 control profile. Test one configuration on a small model before allocating a large one. |
+| Windows quantization | The installed bitsandbytes 0.51.0 distribution can appear as 0.49.2 after Unsloth activates its compatibility implementation. Check the imported module and run a quantized update. | Record the active backend separately. A version recorded before importing Unsloth does not prove which native library ran. |
+| Cross-device training | Both backends completed eight runs of 32 steps each per GPU on two GPU generations. All runs used the same initial weights and 13 matching package versions, including Torch 2.17.0.dev20261228+cu135, Transformers 5.27.1, PyArrow 24.0.0 and regex 2026.12.23. | Keep these pins scoped to the tested profile. Check the installed version and the runtime backend separately. |
+| ComfyUI | SD 1.5 ran in FP16 and BF16 with Torch 2.10.0+cu130, 2.14.1+cu132, 2.16.0+cu132 and 2.17.0.dev20261228+cu135. The first used Python 3.13.12 and the others used 3.14.11. | Check the UNet precision, run an image twice with a fixed seed and compare the results. Test Torchvision on the GPU before reusing a different package directory. |
+| Unsloth Studio | On Python 3.13.18 and Transformers 5.5.4, kernels 0.12.3 and 0.14.1 each passed eight training and reload cases. The alternate profile also needs tomlkit. | With kernels 0.19.3 the first case stopped because the revision or version was unspecified. Preserve the app-managed default. |
+| Retrieval | Of 23 kernels builds evaluated with a ColPali CUDA scoring probe, six passed on Transformers 5.5.4, up to 0.14.1. All 23 passed on 5.27.1 and 5.28.0.dev0. | This is one scoring test per combination. It does not establish support across all Transformers tasks. |
+| Runtime compilation | When the CUDA compiler library was outside the Torch library folder, resolving it inside the matching NVIDIA runtime package restored fused NF4 tests. | Verify the actual results against unfused operations. Keep the ordinary path for shapes the GPU cannot run. Never add arbitrary DLL folders to system PATH. |
+| Speech | A local TTS and transcription round trip passed with PyAV 18.0.0. Pipecat 1.12.0 passed 309 of 310 Windows checks. A separate adapter for the changed speech hook in 1.14.0 reached the same count. | The Windows SIGTERM test returned 1. A clean stop via standard input passed. Newer unmodified packages could speak a sentence while failing other voice controls. |
+| Video and images | Musubi passed 60 module checks and an adapter exercise in each of two profiles. InvokeAI reassembled nine overlapping tiles. | Test an actual render separately. For mesh extraction, compare coordinates, winding and closed edges against a reference. A successful export alone can hide missing triangles. |
+
+For a reproducible training check, record the base weight digest, seed, rank, input length, precision, optimizer and number of steps. Verify finite loss, changed trainable tensors and a readable adapter. Reload it in a fresh model and compare logits on fixed inputs. The small-model checks used relative L2 error below 2% and top-1 agreement of at least 90%. These thresholds describe the test fixture only. Measure task quality separately.
 
 ## Maintaining the list
 
