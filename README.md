@@ -2,9 +2,9 @@
 
 [Check Python environments, package pins and offline recovery](PYTHON.md) · Source build
 
-[![SharedSetup · One installer for the life of an app.](docs/images/setup-cover.png)](https://oktay-du.github.io/SharedSetup/)
+[![SharedSetup · Build one EXE for setup and repair](docs/images/setup-cover.png)](https://oktay-du.github.io/SharedSetup/)
 
-Turn an application folder and a JSON profile into a Windows x64 installer. The same file handles updates, repair, moves and removal.
+**Build one EXE for setup and repair.** Turn an app folder and a JSON profile into a Windows installer. Run the same EXE to update, repair, move or remove the app.
 
 [Project website](https://oktay-du.github.io/SharedSetup/) · [Latest stable release](https://github.com/oktay-du/SharedSetup/releases/latest) · [Upgrade guide](UPGRADE.md)
 
