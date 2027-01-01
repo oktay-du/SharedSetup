@@ -1,68 +1,32 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SharedSetup · Build one EXE for setup and repair</title>
-  <meta name="description" content="Build a Windows x64 installer from an app folder and a JSON profile. The same EXE handles installation, updates, repair, migration and removal.">
-  <meta property="og:image" content="https://oktay-du.github.io/SharedSetup/images/setup-cover.png">
-  <meta property="og:title" content="SharedSetup · Build one EXE for setup and repair">
-  <link rel="stylesheet" href="style.css">
+<html lang="de"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SharedSetup · Ein Installer für Einrichtung, Update und Reparatur</title>
+<meta name="description" content="Installiere SharedSetup, um eigene Windows-Installer zu erstellen. Wenn du eine bestimmte App nutzen möchtest, genügt die EXE auf ihrer Projektseite. SharedSetup ist dort bereits enthalten.">
+<meta property="og:image" content="https://oktay-du.github.io/SharedSetup/images/setup-view-1.png">
+<link rel="stylesheet" href="style.css">
 
-  <meta property="og:description" content="Build a Windows x64 installer from an app folder and a JSON profile. The same EXE handles installation, updates, repair, migration and removal.">
-</head>
-<body>
-  <nav aria-label="Primary">
-    <a class="brand" href="#top"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10 20 2l15 8v19l-15 9L5 29z M5 10l15 9 15-9 M20 19v19 M13 6l15 8"/></svg>SharedSetup</a>
-    <div class="links"><a href="#walkthrough">Tour</a><a href="#release">Releases</a><a href="https://github.com/oktay-du/SharedSetup">GitHub ↗</a></div>
-  </nav>
-  <main id="top">
-    <header>
-      <div>
-        <small>Windows x64 · Installer engine</small>
-        <h1>Build one EXE for setup and repair.</h1>
-        <p>Turn an app folder and a JSON profile into a Windows installer. Run the same EXE to update, repair, move or remove the app.</p>
-        <div class="links"><a class="cta" href="https://github.com/oktay-du/SharedSetup/releases/latest">Get the latest stable ZIP</a><a href="https://github.com/oktay-du/SharedSetup#readme">Read the guide</a></div>
-      </div>
-      <a class="heroimg" href="images/setup-view-1.png"><img fetchpriority="high" src="images/setup-view-1.png" alt="SharedSetup · Destination and shortcuts. Open full size."></a>
-    </header>
-    <section id="walkthrough" aria-labelledby="walk-title" lang="en">
-      <h2 id="walk-title">Package an app</h2>
-      <p>The preview uses a sample editor. Machine-wide Python approval is optional and requires a separate administrator decision. The installer does not grant it automatically.</p>
-      <div class="story">
-        <article>
-          <a href="images/setup-view-1.png"><img loading="lazy" src="images/setup-view-1.png" alt="SharedSetup · Destination and shortcuts. Open full size." /></a>
-          <h3><span>01</span>Define the payload</h3>
-          <p>List the launchers, license files and folders that hold user data. Keep personal profiles and credentials outside the package.</p>
-        </article>
-        <article>
-          <a href="images/setup-view-2.png"><img loading="lazy" src="images/setup-view-2.png" alt="SharedSetup · Package contents. Open full size." /></a>
-          <h3><span>02</span>Review the plan</h3>
-          <p>Choose the install folder and shortcuts. For an update, verify the registered location and review conflicts before applying changes.</p>
-        </article>
-        <article>
-          <a href="images/setup-view-3.png"><img loading="lazy" src="images/setup-view-3.png" alt="SharedSetup · Installation plan. Open full size." /></a>
-          <h3><span>03</span>Keep a recovery path</h3>
-          <p>Keep the previous installer and build lock. Check the planned rollback before restoring the last transaction.</p>
-        </article>
-      </div>
-      <details>
-        <summary>Show the three-screen tour · English</summary>
-        <picture>
-          <source media="(prefers-reduced-motion: reduce)" srcset="images/setup-view-1.png" />
-          <img loading="lazy" src="images/setup-walkthrough.gif" alt="SharedSetup tour. Destination and shortcuts, Package contents, Installation plan." />
-        </picture>
-      </details>
-    </section>
-    <section id="release">
-    <h2>Start with a clean application folder</h2>
-    <p>Download the latest stable archive, verify the SHA-256 values, then extract the files. Review the sample JSON profile before packaging. The Windows executable is unsigned.</p>
-    <p><a href="https://github.com/oktay-du/SharedSetup#package-an-app">Packaging guide</a> · <a href="https://github.com/oktay-du/SharedSetup/blob/main/docs/V3.md">Runtime approval and offline builds</a></p>
-    </section>
-  </main>
-  <footer>
-    <a href="https://github.com/oktay-du/SharedSetup/blob/main/LICENSE">PolyForm Noncommercial 1.0.0</a>
-    <a href="https://github.com/oktay-du/SharedSetup/security/policy">Report a security issue</a>
-  </footer>
-</body>
-</html>
+</head><body>
+<nav class="wrap" aria-label="Hauptmenü"><span class="brand">SharedSetup</span><div class="row"><a href="#tour">Rundgang</a><a href="#start">Installation</a><a href="https://github.com/oktay-du/SharedSetup">GitHub ↗</a></div></nav>
+<main class="wrap"><div class="hero"><div>
+<p class="eyebrow">SharedSetup 4.6.0 · v5</p><h1>Ein Installer für Einrichtung, Update und Reparatur</h1><p class="lead">Installiere SharedSetup, um eigene Windows-Installer zu erstellen. Wenn du eine bestimmte App nutzen möchtest, genügt die EXE auf ihrer Projektseite. SharedSetup ist dort bereits enthalten.</p>
+<div class="buttons"><a href="https://github.com/oktay-du/SharedSetup/releases/download/v5/SharedSetup-4.6.0-x64.exe">Windows x64 · EXE</a></div>
+<small>Der Installer enthält die Paketwerkzeuge für Windows x64.</small>
+<small><a href="https://github.com/oktay-du/SharedSetup/releases/tag/v5">Versionshinweise</a> · <a href="https://github.com/oktay-du/SharedSetup/releases/download/v5/SHA256SUMS.txt">SHA-256</a></small></div>
+<figure><a href="images/setup-view-1.png"><img src="images/setup-view-1.png" alt="SharedSetup · Ziel und Verknüpfungen in voller Größe"></a>
+<figcaption>SharedSetup für Windows · <a href="images/setup-walkthrough.gif">Ablauf als GIF ansehen</a></figcaption></figure></div>
+<section id="tour"><h2>So arbeitest du mit SharedSetup</h2><div class="grid"><article><a href="images/setup-view-1.png"><img src="images/setup-view-1.png" alt="Ziel und Verknüpfungen vergrößern" loading="lazy"></a><h3>Paket vorbereiten</h3><p>Wähle den Programmordner und das passende Profil. Der gemeinsame Katalog nennt die Pflichtdateien und optionalen Programme für jede App.</p></article><article><a href="images/setup-view-2.png"><img src="images/setup-view-2.png" alt="Paketinhalt vergrößern" loading="lazy"></a><h3>Setup erstellen</h3><p>Verpacke die freigegebenen Dateien in einer EXE. Vor der Installation zeigt der Assistent den Zielordner, die Lizenztexte und die geplanten Änderungen.</p></article><article><a href="images/setup-view-3.png"><img src="images/setup-view-3.png" alt="Installationsplan vergrößern" loading="lazy"></a><h3>Installation pflegen</h3><p>Für ein Update führst du die neue EXE aus. Mit derselben Version lassen sich installierte Dateien prüfen und reparieren.</p></article></div></section><section id="start"><h2>Installieren und loslegen</h2>
+<p>Öffne unter Windows die <a href="https://github.com/oktay-du/SharedSetup/releases/download/v5/SharedSetup-4.6.0-x64.exe">Setup-EXE</a>. SharedSetup ist enthalten. Prüfe Zielordner und Lizenzen und bestätige die Installation. Öffne anschließend <strong>SharedSetup.exe</strong>.</p><p>Starte nach der Installation SharedSetup.exe. Die Paketwerkzeuge, das Beispielprofil und der gemeinsame Katalog liegen im Installationsordner. Ein Netzwerkzugriff auf andere PCs erfordert eine separate Kopplung.</p>
+<p>Für ein Update schließt du die App und öffnest die neue Setup-EXE. Sichere deine Profile vorher. Meldet das Setup lokal geänderte Dateien, prüfe sie vor dem nächsten Versuch.</p><details><summary>Windows mit CLI und MCP bedienen</summary><p>Öffne PowerShell im Installationsordner. Der erste Befehl zeigt den Katalog. Der zweite startet den MCP-Server der installierten App. Im MCP-Client verwendest du den vollständigen Programmpfad und die gezeigten Argumente.</p>
+<pre><code>&amp; &quot;.\SharedSetup.exe&quot; --package-dependencies
+&amp; &quot;.\SharedSetup.exe&quot; --mcp</code></pre></details>
+<details><summary>Mit CLI oder MCP installieren und aktualisieren</summary>
+<p>Öffne PowerShell im Downloadordner. Prüfe zuerst den Installationsplan für einen leeren Zielordner.</p><pre><code>$setup = &quot;.\SharedSetup-4.6.0-x64.exe&quot;
+$ziel = &quot;$env:LOCALAPPDATA\Programs\SharedSetup&quot;
+$env:SHAREDSETUP_REPORT = &quot;$env:TEMP\setup-plan.txt&quot;
+Start-Process $setup -Wait -ArgumentList &quot;--plan install `&quot;$ziel`&quot; --no-network&quot;
+Get-Content $env:SHAREDSETUP_REPORT</code></pre>
+<p>Führe den nächsten Schritt nur aus, wenn du den Plan geprüft hast und die im Assistenten gezeigten Lizenzen akzeptierst. Die Netzwerkverwaltung bleibt aus.</p><pre><code>Start-Process $setup -Wait -PassThru -ArgumentList &quot;--apply install `&quot;$ziel`&quot; --confirm --accept --no-network&quot;</code></pre>
+<p>Für ein Update setzt du <code>$ziel</code> auf den registrierten Installationsordner und ersetzt in beiden Schritten <code>install</code> durch <code>update</code>.</p>
+<p>Für MCP startest du die heruntergeladene EXE mit <code>--setup-mcp</code>. Mit <code>setup_plan</code> ermittelst du die passende Aktion. <code>setup_install</code> und <code>setup_update</code> führen sie nach Bestätigung am Rechner aus.</p></details><details><summary>Wie die Apps ihre Abhängigkeiten beziehen</summary><p>Der <a href="https://github.com/oktay-du/SharedSetup/tree/main/catalog">gemeinsame Katalog</a> nennt die benötigten Dateien, Laufzeiten und optionalen Werkzeuge. Der Build prüft die Vorgaben einer festen GitHub-Version. Das SDK-Archiv ist für den automatischen Paketbau vorgesehen.</p></details></section></main><footer class="wrap"><span>SharedSetup · SharedSetup 4.6.0 · v5</span><div class="row"><a href="https://github.com/oktay-du/SharedSetup#readme">English</a><a href="https://github.com/oktay-du/SharedSetup/issues">Probleme melden</a><a href="https://github.com/oktay-du/SharedSetup/blob/main/LICENSE">Lizenz</a></div></footer></body></html>

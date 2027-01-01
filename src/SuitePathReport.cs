@@ -47,6 +47,13 @@ internal static class SuitePathReport
         return report.ToString();
     }
 
+    // A hard link is not a reparse point. Reject it before replacing any previous report.
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",ExactSpelling=true)]
+    static extern bool GetFileInformationByHandleEx(Microsoft.Win32.SafeHandles.SafeFileHandle file,
+        int infoClass,out StandardInfo info,int size);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit,Size=24)]
+    struct StandardInfo { [System.Runtime.InteropServices.FieldOffset(16)] public uint Links; }
+
     internal static void Save(string home,string text){
         home=Safe.Root(home);
         string path=Safe.Child(home,FileName);
@@ -54,7 +61,9 @@ internal static class SuitePathReport
         string? before=Safe.Current(path);
         if(before!=null){
             using var reader=File.OpenText(path);
-            Safe.Check(reader.ReadLine()==Title,"Existing user file");
+            Safe.Check(reader.BaseStream is FileStream existing &&
+                GetFileInformationByHandleEx(existing.SafeFileHandle,1,out var info,24) && info.Links==1 &&
+                reader.ReadLine()==Title,"Existing user file or link");
         }
         string temp=Safe.Child(home,Guid.NewGuid().ToString("N")+".tmp");
         bool created=false;

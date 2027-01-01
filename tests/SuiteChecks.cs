@@ -4,6 +4,9 @@ namespace SharedSetup;
 
 static class SuiteChecks
 {
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern bool CreateHardLink(string name,string existing,IntPtr attributes);
+
     public static void Test(Action<bool> check,Action<Action> reject){
         var app=new Profile("suite","AI Suite","1.5.5","AI-Suite","AI-Suite.exe",["LICENSE"],[],BuildRevision:4);
         var old=app with{Folder=SuiteInstall.SharedRoot,BuildRevision=2};
@@ -71,6 +74,11 @@ static class SuiteChecks
             SuitePathReport.Save(home.FullName,text);
             SuitePathReport.Save(home.FullName,text+"updated");
             check(File.ReadAllText(path)==text+"updated");
+            string alias=Path.Combine(home.FullName,"linked.txt");
+            check(CreateHardLink(alias,path,IntPtr.Zero));
+            reject(()=>SuitePathReport.Save(home.FullName,text));
+            check(File.ReadAllText(alias)==text+"updated"&&File.ReadAllText(path)==text+"updated");
+            File.Delete(alias);
             File.WriteAllText(path,"user notes");
             reject(()=>SuitePathReport.Save(home.FullName,text));
             check(File.ReadAllText(path)=="user notes"&&home.GetFiles().Length==1);
