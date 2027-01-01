@@ -106,14 +106,14 @@
     },
     "nvunlockwventoy": {
       "Package": "nvunlockwventoy",
-      "Version": "0.79.1",
+      "Version": "0.80.0",
       "Architecture": "all",
       "Depends": "python3 (>= 3.11), util-linux, ca-certificates",
       "Suggests": "fdisk, openssh-client, tmux, pciutils, python3-venv",
       "Recommends": "",
-      "Filename": "NVUNLOCKwVENTOY-0.79.1.deb",
+      "Filename": "NVUNLOCKwVENTOY-0.80.0.deb",
       "Repository": "NVUNLOCKwVENTOY",
-      "ReleaseTag": "v0.79.1",
+      "ReleaseTag": "v0.80.0",
       "Cli": "/usr/bin/nvunlock",
       "Check": "capabilities",
       "Mcp": [
