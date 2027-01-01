@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="style.css">
 
 </head><body>
-<nav class="wrap" aria-label="Hauptmenü"><span class="brand">SharedSetup</span><div class="row"><a href="#tour">Rundgang</a><a href="#start">Installation</a><a href="https://github.com/oktay-du/SharedSetup">GitHub ↗</a></div></nav>
+<nav class="wrap" aria-label="Hauptmenü"><span class="brand">SharedSetup</span><div class="row"><a href="#features">Funktionen</a><a href="#tour">Rundgang</a><a href="#start">Installation</a><a href="https://github.com/oktay-du/SharedSetup">GitHub ↗</a></div></nav>
 <main class="wrap"><div class="hero"><div>
 <p class="eyebrow">SharedSetup 4.6.0 · v5</p><h1>Ein Installer für Einrichtung, Update und Reparatur</h1><p class="lead">Installiere SharedSetup, um eigene Windows-Installer zu erstellen. Wenn du eine bestimmte App nutzen möchtest, genügt die EXE auf ihrer Projektseite. SharedSetup ist dort bereits enthalten.</p>
 <div class="buttons"><a href="https://github.com/oktay-du/SharedSetup/releases/download/v5/SharedSetup-4.6.0-x64.exe">Windows x64 · EXE</a></div>
@@ -16,6 +16,47 @@
 <small><a href="https://github.com/oktay-du/SharedSetup/releases/tag/v5">Versionshinweise</a> · <a href="https://github.com/oktay-du/SharedSetup/releases/download/v5/SHA256SUMS.txt">SHA-256</a></small></div>
 <figure><a href="images/setup-view-1.png"><img src="images/setup-view-1.png" alt="SharedSetup · Ziel und Verknüpfungen in voller Größe"></a>
 <figcaption>SharedSetup für Windows · <a href="images/setup-walkthrough.gif">Ablauf als GIF ansehen</a></figcaption></figure></div>
+<section class="features" id="features">
+<h2>Was SharedSetup für dich erledigt</h2>
+<details>
+<summary>Aus einem Programmordner eine Setup-EXE erstellen</summary>
+<p>Wähle den Programmordner und ein JSON-Profil. Darin stehen Startdatei, Version, Lizenzen und die zu erhaltenden Benutzerdaten. Bei Apps dieser Suite prüft SharedSetup vor dem Verpacken auch, ob die Startdateien für Desktop, Kommandozeile und MCP vorhanden sind.</p>
+</details>
+
+<details>
+<summary>Einstellungen aus einer älteren Installation übernehmen</summary>
+<p>Wähle den bisherigen Ordner aus. Die Vorschau zeigt, welche Einstellungen sich kopieren lassen. Eigene Einstellungen am Ziel haben Vorrang. So kann AI Suite passende Profile aus C:\AI übernehmen, während Modelle, Skripte und Python-Umgebungen dort bleiben. Prüfe danach fest eingetragene Pfade.</p>
+</details>
+
+<details>
+<summary>Prüfen, welche Programmversion Windows aufruft</summary>
+<p>Wenn mehrere Versionen installiert sind, siehst du, welche Datei Windows zuerst findet. Vergleiche die Version mit den Anforderungen deiner App und prüfe die vorgeschlagenen Änderungen über WinGet. Optionale Werkzeuge wählst du einzeln aus.</p>
+</details>
+
+<details>
+<summary>Python-Pakete einer bestimmten App vergleichen</summary>
+<p>Wähle den Python-Interpreter der App und vergleiche die installierten Pakete mit dem gemeinsamen Katalog. Vorhandene Pakete der App haben Vorrang. Welche optionalen Pakete du ergänzen oder aktualisieren möchtest, bestätigst du für diese Umgebung.</p>
+</details>
+
+<details>
+<summary>Programmdateien reparieren oder den letzten Schritt zurücknehmen</summary>
+<p>Mit dem passenden Installer kannst du fehlende Programmdateien wiederherstellen. Eine neuere Version aktualisiert die App am registrierten Ort. Du kannst jeweils den letzten gespeicherten Vorgang zurücknehmen. Das kann auch eine Änderung am Suchpfad oder an einer Verknüpfung sein. Sichere eigene Dateien zusätzlich.</p>
+</details>
+
+<details>
+<summary>Den Katalog im Terminal lesen und einen KI-Client verbinden</summary>
+<p>Öffne PowerShell im Installationsordner. Mit <code>.\SharedSetup.exe --package-dependencies</code> liest du den eingebauten Katalog aus. Für einen KI-Client trägst du <code>SharedSetup.exe</code> als Programm und <code>--mcp</code> als Argument ein. <code>apps_catalog</code> zeigt die verfügbaren Aktionen. <code>apps_state</code> liefert Versionen und Autostart-Einstellungen des gewählten PCs.</p>
+<p>Für Installation und Update hat die heruntergeladene Setup-EXE einen eigenen Zugang über <code>--setup-mcp</code>. Den Installationsplan bestätigst du am Zielrechner.</p>
+</details>
+
+<details>
+<summary>Sechs Apps im Windows-Heimnetz zentral verwalten</summary>
+<p>Mit SharedApps erreichst du über einen KI-Client AI Suite, Mining Fleet Suite, MultiTunnelDL, DNA Workbench Suite, LLM Autotune Bot und Phi Silica RTX. NVUNLOCKwVENTOY und der Installer haben eigene MCP-Schnittstellen.</p>
+<p>Wähle auf beiden PCs im Installer einer unterstützten App <strong>SharedSetup Network</strong> aus. Richte mit lokaler Zustimmung die <a href="https://github.com/oktay-du/SharedSetup/blob/main/Connect-PC.ps1">Kopplung</a> über eine autorisierte SSH-Verbindung ein. Die Windows-Verbindung verwendet derzeit die Rollen <code>MSI</code> und <code>ASUS</code>. Öffne SharedSetup Network im Startmenü. Wähle den PC und die App aus, um Dateien zu prüfen, die App zu starten oder ihren Autostart zu ändern.</p>
+<p>Für die gemeinsame MCP-Schnittstelle verwendest du <code>.\Apps.cmd --mcp</code> in <code>%LOCALAPPDATA%\SharedSetup\Network</code> mit Python ab 3.11. <code>.\Apps.cmd tools</code> zeigt die Werkzeuge. Gib bei Fernaktionen den Ziel-PC ausdrücklich an. Die Werkzeuge <code>apps_find</code>, <code>apps_schema</code> und <code>apps_call</code> greifen nur auf lokale Apps zu. Die jeweiligen Berechtigungen bleiben erhalten.</p>
+</details>
+
+</section>
 <section id="tour"><h2>So arbeitest du mit SharedSetup</h2><div class="grid"><article><a href="images/setup-view-1.png"><img src="images/setup-view-1.png" alt="Ziel und Verknüpfungen vergrößern" loading="lazy"></a><h3>Paket vorbereiten</h3><p>Wähle den Programmordner und das passende Profil. Der gemeinsame Katalog nennt die Pflichtdateien und optionalen Programme für jede App.</p></article><article><a href="images/setup-view-2.png"><img src="images/setup-view-2.png" alt="Paketinhalt vergrößern" loading="lazy"></a><h3>Setup erstellen</h3><p>Verpacke die freigegebenen Dateien in einer EXE. Vor der Installation zeigt der Assistent den Zielordner, die Lizenztexte und die geplanten Änderungen.</p></article><article><a href="images/setup-view-3.png"><img src="images/setup-view-3.png" alt="Installationsplan vergrößern" loading="lazy"></a><h3>Installation pflegen</h3><p>Für ein Update führst du die neue EXE aus. Mit derselben Version lassen sich installierte Dateien prüfen und reparieren.</p></article></div></section><section id="start"><h2>Installieren und loslegen</h2>
 <p>Öffne unter Windows die <a href="https://github.com/oktay-du/SharedSetup/releases/download/v5/SharedSetup-4.6.0-x64.exe">Setup-EXE</a>. SharedSetup ist enthalten. Prüfe Zielordner und Lizenzen und bestätige die Installation. Öffne anschließend <strong>SharedSetup.exe</strong>.</p><p>Starte nach der Installation SharedSetup.exe. Die Paketwerkzeuge, das Beispielprofil und der gemeinsame Katalog liegen im Installationsordner. Ein Netzwerkzugriff auf andere PCs erfordert eine separate Kopplung.</p>
 <p>Für ein Update schließt du die App und öffnest die neue Setup-EXE. Sichere deine Profile vorher. Meldet das Setup lokal geänderte Dateien, prüfe sie vor dem nächsten Versuch.</p><details><summary>Windows mit CLI und MCP bedienen</summary><p>Öffne PowerShell im Installationsordner. Der erste Befehl zeigt den Katalog. Der zweite startet den MCP-Server der installierten App. Im MCP-Client verwendest du den vollständigen Programmpfad und die gezeigten Argumente.</p>
