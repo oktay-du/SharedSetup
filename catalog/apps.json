@@ -1,6 +1,7 @@
 {
   "suite": {
     "Repository": "AI-Suite",
+    "InstallFolder": "AI-Suite",
     "Entry": "AI-Suite.exe",
     "Cli": "AI-Suite-CLI.exe",
     "Check": "--cli actions.list",

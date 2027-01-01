@@ -1,6 +1,9 @@
 namespace SharedSetup;
 record ReleaseItem(string Id,string Name,string Version,string Folder,string Url,string Hash){
     internal string Root=>Folder==@"C:\AI"?Folder:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs",Folder);
+    // Root describes the pinned legacy package. Network installs explicitly pass the current destination.
+    internal string InstallRoot=>ReleaseCatalog.Apps[Id].InstallFolder is string folder
+        ?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs",folder):Root;
     internal static readonly ReleaseItem[] All=[
         new("dna","DNA Workbench Suite","2.1.10","DNA-Workbench-Suite","https://github.com/oktay-du/DNA-Workbench-Suite/releases/download/v2.1.10/dna-workbench-suite-2.1.10-x64.exe","C5623D6AD31C4E11AD99898F461056C01ED0C73ACA02783D455F96EEDF9547E0"),
         new("llm","LLM Autotune Bot","1.1.12","llm-autotune-bot","https://github.com/oktay-du/llm-autotune-bot/releases/download/v1.1.12/llm-autotune-bot-1.1.12-x64.exe","6D0C5603F7E757C019C5ED6CE619D57A28E6049BDC8CA54449783EBA8B411C04"),

@@ -241,6 +241,15 @@ class Package : IDisposable
         Safe.Check(names.Count==zip.Entries.Count && Info.Files.Keys.All(names.Contains) &&
             App.Licenses.All(names.Contains) && names.Contains(App.Entry),"Archive index mismatch");
     }
+    internal byte[] ProfileBytes(string key){
+        var entry=zip.GetEntry(key)??throw new InvalidDataException("Missing settings template");
+        Safe.Check(entry.Length<=1024*1024);
+        using var input=entry.Open();
+        var data=new byte[entry.Length];
+        input.ReadExactly(data);
+        Safe.Check(Safe.Hash(new MemoryStream(data))==Info.Files[key]);
+        return data;
+    }
     public string License(string name){
         using var s=zip.GetEntry(name)!.Open();
         using var r=new StreamReader(s);

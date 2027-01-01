@@ -194,8 +194,10 @@ static class Program
             bool execute=args[0]=="--apply";
             string action=args[1];
             var old=engine.State;
-            string folder=args.Length>2?args[2]:old?.Root??(action=="install"?PathMaintenance.Destination(pkg):pkg.App.Default);
-            var flags=args.Skip(3).ToArray();
+            bool switching=SuiteInstall.Switching(pkg.App,old);
+            bool hasTarget=args.Length>2 && !(SuiteInstall.Dedicated(pkg.App)&&args[2].StartsWith("--",StringComparison.Ordinal));
+            string folder=hasTarget?args[2]:switching?pkg.App.Default:old?.Root??(action=="install"?PathMaintenance.Destination(pkg):pkg.App.Default);
+            var flags=args.Skip(hasTarget?3:2).ToArray();
             string? legacy=null;
             if(flags is ["--from-legacy",var origin,..]){
                 legacy=Safe.Root(origin);
@@ -252,6 +254,8 @@ class Wizard:Form
     Action show=null!;
     bool busy;
     Install? prior;
+    bool switching;
+    bool Dedicated=>SuiteInstall.Dedicated(pkg.App);
     public Wizard(Package package,Engine service)
     {
         pkg=package;
@@ -320,12 +324,16 @@ class Wizard:Form
         Close();
     }
     void ResetHome(){
-        prior=engine.State;
+        var registered=engine.State;
+        switching=SuiteInstall.Switching(pkg.App,registered);
+        prior=switching?null:registered;
+        if(Dedicated)legacy=null;
+        folder.ReadOnly=switching;
         folder.Text=prior?.Root??PathMaintenance.Destination(pkg);
         networkChoice.Checked=true;
-        desktop.Checked=prior?.Desktop??true;
-        menu.Checked=prior?.Menu??true;
-        path.Checked=prior?.PathAdded??true;
+        desktop.Checked=registered?.Desktop??true;
+        menu.Checked=registered?.Menu??true;
+        path.Checked=registered?.PathAdded??true;
         agree.Checked=false;
         clear.Checked=false;
         HomePage();
@@ -389,7 +397,17 @@ class Wizard:Form
             T("Installed","Installiert","Kurulu")+"  "+prior.Bundle.App.Version));
         EndRow();
         if(prior!=null){p.Add(Line(prior.Root));EndRow();}
-        if(!engine.Interrupted){
+        if(switching&&!engine.Interrupted){
+            p.Add(Line(T("Old files remain untouched. Only the registration and selected shortcuts switch.",
+                "Alte Dateien bleiben erhalten. Die Registrierung und gewählte Verknüpfungen wechseln.",
+                "Eski dosyalar korunur. Kayıt ve seçili kısayollar yeni klasöre yöneltilir.")));
+            EndRow();
+            var import=new CheckBox{AutoSize=true,Checked=legacy!=null,Text=T(
+                @"Copy settings from C:\AI (optional)",@"Einstellungen aus C:\AI kopieren (optional)",
+                @"C:\AI ayarlarını kopyala (isteğe bağlı)")};
+            import.CheckedChanged+=(_,_)=>legacy=import.Checked?SuiteInstall.SharedRoot:null;
+            p.Add(import);EndRow();
+        }else if(!engine.Interrupted){
             var known=LegacyData.Discover(pkg.App).FirstOrDefault(d=>!Safe.Eq.Equals(d,prior?.Root));
             var sourceLabel=Line(legacy!=null?"✓ "+legacy:known!=null?T("Detected, not selected","Erkannt, nicht ausgewählt","Bulundu, seçilmedi")+" · "+known:T("Optional local profile source","Optionale lokale Profilquelle","İsteğe bağlı yerel profil kaynağı"));
             p.Add(sourceLabel);EndRow();
@@ -408,12 +426,12 @@ class Wizard:Form
             T("New location for move only","Neuer Zielordner für den Umzug","Yalnızca taşıma hedefi")));
         EndRow();
         p.Add(folder);
-        p.Add(Btn(T("Browse…","Durchsuchen…","Gözat…"),()=>{
+        if(!switching)p.Add(Btn(T("Browse…","Durchsuchen…","Gözat…"),()=>{
             using var dlg=new FolderBrowserDialog{InitialDirectory=folder.Text};
             if(dlg.ShowDialog()==DialogResult.OK)folder.Text=dlg.SelectedPath;
         }));
-        p.Add(Btn(T("Default folder","Standardordner","Varsayılan klasör"),()=>folder.Text=pkg.App.Default));
-        p.Add(Btn(T("Short path","Kurzer Pfad","Kısa yol"),()=>folder.Text=PathBudget.Short(pkg.App)));
+        if(!switching)p.Add(Btn(T("Default folder","Standardordner","Varsayılan klasör"),()=>folder.Text=pkg.App.Default));
+        if(!Dedicated)p.Add(Btn(T("Short path","Kurzer Pfad","Kısa yol"),()=>folder.Text=PathBudget.Short(pkg.App)));
         EndRow();
         UpdateBudget();
         p.Add(budgetHint);
@@ -430,17 +448,22 @@ class Wizard:Form
             p.Add(networkHint);
         }
         EndRow();
-        p.Add(Line(T("Update and repair use the registered location. Choose a destination for install or move.",
+        bool available=!switching||SuiteInstall.Available(pkg.App.Default);
+        if(!available)p.Add(Line(T("Installation blocked. The destination must be empty and accessible.",
+            "Installation gesperrt. Das Ziel muss leer und zugänglich sein.",
+            "Kurulum engellendi. Hedef boş ve erişilebilir olmalıdır.")));
+        if(!switching)p.Add(Line(T("Update and repair use the registered location. Choose a destination for install or move.",
             "Update und Reparatur verwenden den registrierten Ort. Wähle das Ziel für Installation oder Umzug.",
             "Güncelleme ve onarım kayıtlı konumu kullanır. Kurulum veya taşıma hedefini seçin.")));
         footer.Controls.Add(Btn(T("Programs and runtimes","Programme und Laufzeiten","Programlar ve çalışma zamanları"),Catalog));
         bool exists=prior!=null;
-        if(!exists)footer.Controls.Add(Btn(T("Verify existing folder","Installation zuordnen","Kurulumu doğrula"),()=>Start("adopt")));
-        bool same=engine.SameBuild;
-        if(!exists && pkg.Info.Baselines is {Length:>0})
+        if(switching)footer.Controls.Add(Btn(T("Refresh","Aktualisieren","Yenile"),ResetHome));
+        if(!exists&&!switching)footer.Controls.Add(Btn(T("Verify existing folder","Installation zuordnen","Kurulumu doğrula"),()=>Start("adopt")));
+        bool same=exists&&engine.SameBuild;
+        if(!exists && !switching && pkg.Info.Baselines is {Length:>0})
             footer.Controls.Add(Btn(T("Upgrade old folder","Altbestand aktualisieren","Eski sürümü güncelle"),()=>Start("update")));
         void Start(string verb){action=verb;agree.Checked=false;clear.Checked=false;Review();}
-        footer.Controls.Add(!exists?Btn(T("Install","Installieren","Yükle"),()=>Start("install"),true):
+        footer.Controls.Add(!exists?Btn(T("Install","Installieren","Yükle"),()=>Start("install"),true,available&&!engine.Interrupted):
             same?Btn(T("Repair","Reparieren","Onar"),()=>Start("repair"),true):
             Btn(T("Update","Aktualisieren","Güncelle"),()=>Start("update"),true));
         if(exists){
@@ -448,7 +471,7 @@ class Wizard:Form
             footer.Controls.Add(Btn(T("Apply shortcuts / PATH","Links und PATH anwenden","Kısayollar ve PATH"),()=>Start("integrate"),false,exists));
             footer.Controls.Add(Btn(T("Uninstall…","Deinstallieren…","Kaldır…"),()=>Start("uninstall"),false,exists));
         }
-        if(engine.CanUndo||engine.Interrupted)
+        if(!switching&&engine.CanUndo||engine.Interrupted)
             footer.Controls.Add(Btn(T("Rollback","Zurücknehmen","Geri al"),()=>Start("rollback")));
         footer.Controls.Add(Btn(T("Close","Schließen","Kapat"),Close));
     }
@@ -574,7 +597,7 @@ class Wizard:Form
                 footer.Enabled=false;
                 notice.Text=T("Working…","Wird ausgeführt…","İşleniyor…");
                 try{
-                    if(PathMaintenance.Manage(choice)&&PathMaintenance.SystemPlan().Changes.Count>0&&
+                    if(!Dedicated&&PathMaintenance.Manage(choice)&&PathMaintenance.SystemPlan().Changes.Count>0&&
                        MessageBox.Show(this,T("Also clean the system PATH for all users? This needs administrator rights and has separate undo.",
                        "System-PATH für alle Benutzer mitbereinigen? Erfordert Administratorrechte und hat eine eigene Rücknahme.",
                        "Sistem PATH değeri tüm kullanıcılar için temizlensin mi? Yönetici izni gerekir. Ayrı geri alınır."),

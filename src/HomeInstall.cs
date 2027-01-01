@@ -7,7 +7,7 @@ namespace SharedSetup;
 static class HomeInstall
 {
     internal static bool IsInstall(string verb)=>verb is "setup" or "setup-start";
-    static string PlanHash()=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",ReleaseItem.All.Select(a=>a.Hash)))));
+    static string PlanHash()=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",ReleaseItem.All.Select(a=>a.Hash+"|"+a.InstallRoot)))));
     static string Consent=>Network.FileAt("allowed-releases.json");
     internal static bool Allowed(){
         try{
@@ -61,7 +61,7 @@ static class HomeInstall
         var item=ReleaseItem.All.Single(a=>a.Id==job.App);
         var registration=Path.Combine(Network.Dir,"..","v1",item.Id,"state.json");
         if(File.Exists(registration))return "Bereits installiert · Update separat";
-        if(File.Exists(item.Root)||Directory.Exists(item.Root)&&Directory.EnumerateFileSystemEntries(item.Root).Any())return "Ziel belegt · Übernahme im lokalen Setup";
+        if(File.Exists(item.InstallRoot)||Directory.Exists(item.InstallRoot)&&Directory.EnumerateFileSystemEntries(item.InstallRoot).Any())return "Ziel belegt · Übernahme im lokalen Setup";
         var work=Directory.CreateTempSubdirectory("SharedSetup-App-").FullName;
         try{
             var file=Path.Combine(work,"setup.exe");
@@ -71,13 +71,13 @@ static class HomeInstall
             Validate(pair.Local,job);
             Safe.Check(Allowed() && !File.Exists(registration),"Permission or state changed");
             var pi=new ProcessStartInfo(file){UseShellExecute=false,WorkingDirectory=work};
-            foreach(var arg in new[]{"--apply","install",item.Root,"--confirm","--accept","--desktop","--menu","--path"})pi.ArgumentList.Add(arg);
+            foreach(var arg in new[]{"--apply","install",item.InstallRoot,"--confirm","--accept","--desktop","--menu","--path"})pi.ArgumentList.Add(arg);
             pi.Environment["SHAREDSETUP_REPORT"]=Path.Combine(work,"setup.log");
             using var child=Process.Start(pi)!;
             child.WaitForExit();
             if(child.ExitCode!=0)return "Setup · Exit "+child.ExitCode;
             var state=Network.Installed(item.Id);
-            Safe.Check(state.Bundle.App.Version==item.Version && Safe.Eq.Equals(state.Root,item.Root));
+            Safe.Check(state.Bundle.App.Version==item.Version && Safe.Eq.Equals(state.Root,item.InstallRoot));
             Network.CheckFile(state,state.Bundle.App.Entry);
             if(job.Verb=="setup-start"){
                 var next=Guid.NewGuid();

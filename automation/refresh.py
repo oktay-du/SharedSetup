@@ -162,6 +162,8 @@ def validate_product(repo, app, files):
     spec = read(ROOT / "catalog/apps.json")[app["Id"]]
     targets = read(ROOT / "catalog/windows.json")["Versions"]
     require(spec["Repository"] == repo and spec["Entry"] == app["Entry"], "Wrong SharedSetup product")
+    if "InstallFolder" in spec:
+        require(app.get("Folder") == spec["InstallFolder"], "Unexpected program folder")
     require(set(spec["OptionalTargets"]) <= targets.keys(), "Unknown dependency ID")
     require({spec["Cli"], spec["Entry"], *spec["RequiredFiles"]} <= files.keys(), "Missing desktop, CLI, MCP or runtime")
     return {key: targets[key] for key in spec["OptionalTargets"]}

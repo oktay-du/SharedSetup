@@ -10,8 +10,9 @@ static class SetupServer
     internal static Options Choose(Package package, Engine engine)
     {
         var prior=engine.State;
-        return new Options(prior==null?"install":"update",
-            prior?.Root??PathMaintenance.Destination(package),
+        bool install=prior==null||SuiteInstall.Switching(package.App,prior);
+        return new Options(install?"install":"update",
+            install?PathMaintenance.Destination(package):prior!.Root,
             prior?.Desktop??true,prior?.Menu??true,prior?.PathAdded??false,
             IncludeNetwork:false);
     }

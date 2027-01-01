@@ -239,6 +239,7 @@ internal static class PathMaintenance
     static extern IntPtr SendMessageTimeout(IntPtr hwnd,uint msg,UIntPtr w,string l,uint flags,uint timeout,out UIntPtr result);
     internal static void Notify()=>SendMessageTimeout((IntPtr)0xffff,0x1a,UIntPtr.Zero,"Environment",2,600,out _);
     internal static string Destination(Package pkg){
+        if(SuiteInstall.Dedicated(pkg.App))return pkg.App.Default;
         string root=pkg.App.Default, shorter=PathBudget.Short(pkg.App);
         if(root==shorter || Directory.Exists(root)||Directory.Exists(shorter)||File.Exists(shorter))return root;
         string bin=Path.GetDirectoryName(Path.Combine(root,pkg.App.Entry))!;

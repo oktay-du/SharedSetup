@@ -24,6 +24,7 @@ static class Checks
     [STAThread]
     static void Main(){
         PathBudget.SelfTest();
+        SuiteChecks.Test(Check,Reject);
         TargetChecks.Test(Check,Reject);
         var fakePlan=PathMaintenance.Clean(@"C:\bin;C:\BIN\;C:\old;C:\offline;\\box\tool;%X%\bin;C:\new;C:\sys;;",
             @"c:\SYS",@"C:\new",d=>d==@"C:\offline"?null:d==@"C:\bin",d=>d==@"C:\old"?@"D:\moved":null);

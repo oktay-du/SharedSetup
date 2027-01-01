@@ -24,15 +24,16 @@ static class LegacyData
         var names=new[]{app.Default, Path.Combine(local,"Programs",app.Id switch {
             "suite"=>"AI Suite", "dna"=>"DNA-Workbench-Suite", "llm"=>"llm-autotune-bot",
             "phi"=>"phi-silica-rtx-app","mining-fleet"=>"MiningFleet",_=>"MultiTunnelDL"})};
+        if(SuiteInstall.Dedicated(app)) names=[..names,SuiteInstall.SharedRoot];
         foreach(var dir in names.Distinct(Safe.Eq)){
             bool found;
             try{found=Match(app,dir)!=null;}catch{continue;}
             if(found) yield return dir;
         }
     }
-    public record CopyItem(string From,string To,string Hash,string? Previous);
-    public record Plan(string Source,string Destination,string Launcher,List<CopyItem> Copies,List<string> Keep,List<string> InPlace,int Equal);
-    public static Plan Preview(Profile app,Install target,string source){
+    public record CopyItem(string From,string To,string Hash,string? Previous,byte[]? Content=null,string? SourceHash=null);
+    public record Plan(string Source,string Destination,string Launcher,List<CopyItem> Copies,List<string> Keep,List<string> InPlace,int Equal,List<string>? Notes=null);
+    public static Plan Preview(Profile app,Install target,string source,Package? package=null){
         var src=Safe.Root(source);
         var dst=Safe.Root(target.Root);
         var entry=Match(app,src)??throw new InvalidDataException("Unknown legacy layout");
@@ -70,6 +71,35 @@ static class LegacyData
             if(before==hash){equal++;return;}
             if(before!=null && (!target.Bundle.Files.TryGetValue(key,out var expected)||before!=expected)){keep.Add(key);return;}
             copy.Add(new(path,dest,hash,before));
+        }
+        if(SuiteInstall.Dedicated(app)){
+            var notes=new List<string>();
+            foreach(var key in SuiteProfiles.Keys){
+                var from=Safe.Child(src,key);
+                if(!File.Exists(from))continue;
+                string dest=Safe.Child(dst,key);
+                if(!Engine.Protect(app,key)||new FileInfo(from).Length>1024*1024){local.Add(key);continue;}
+                string? before=Safe.Current(dest);
+                if(before!=null && (!target.Bundle.Files.TryGetValue(key,out var expected)||before!=expected)){
+                    keep.Add(key);continue;
+                }
+                try{
+                    using var stream=File.OpenRead(from);
+                    Safe.Check(stream.Length<=1024*1024);
+                    var raw=new byte[stream.Length];
+                    stream.ReadExactly(raw);
+                    var data=SuiteProfiles.ConvertFile(key,raw,package!,src,notes);
+                    if(data==null){equal++;continue;}
+                    var digest=Safe.Hash(new MemoryStream(data));
+                    if(before==digest){equal++;continue;}
+                    copy.Add(new(from,dest,digest,before,data,Safe.Hash(new MemoryStream(raw))));
+                }catch(Exception error) when(error is System.Text.Json.JsonException or InvalidOperationException or
+                    InvalidDataException or ArgumentException or System.Text.DecoderFallbackException or NotSupportedException){
+                    local.Add(key);
+                }
+            }
+            notes.AddRange(local.Select(k=>"Review separately, original retained: "+k));
+            return new(src,dst,entry,copy,keep,local,equal,notes);
         }
         // Include shipped model preference files without walking a model library.
         if(app.Id=="suite")

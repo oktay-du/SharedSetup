@@ -123,27 +123,51 @@ class RefreshTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     core.footer(self.source)
 
-    def test_v5_reuse_checks_profile_and_catalog_before_skipping(self):
+    def test_v5_repack_and_reuse_check_profile_and_catalog(self):
         repo = "llm-autotune-bot"
         spec = core.read(core.ROOT / "catalog/apps.json")["llm"]
         profile = {
-            "Id": "llm", "Name": "Fixture", "Folder": "Fixture", "Entry": spec["Entry"],
-            "Version": "1.2.3", "BuildRevision": 4, "Licenses": ["LICENSE"], "Preserve": ["settings"],
+            "Id": "llm",
+            "Name": "Fixture",
+            "Folder": "Fixture",
+            "Entry": spec["Entry"],
+            "Version": "1.2.3",
+            "BuildRevision": 4,
+            "Licenses": ["LICENSE"],
+            "Preserve": ["settings"],
         }
         files = dict.fromkeys([spec["Entry"], spec["Cli"], *spec["RequiredFiles"]], b"fixture")
         archive = self.work / core.ASSET
         with zipfile.ZipFile(archive, "w") as z:
             z.writestr("SharedSetup.exe", pe_fixture())
-            for name in ("LICENSE", "DESKTOP-RUNTIME-LICENSE.txt", "DOTNET-LICENSE.txt",
-                         "DOTNET-THIRD-PARTY-NOTICES.txt"):
+            for name in (
+                "LICENSE",
+                "DESKTOP-RUNTIME-LICENSE.txt",
+                "DOTNET-LICENSE.txt",
+                "DOTNET-THIRD-PARTY-NOTICES.txt",
+            ):
                 z.writestr(name, b"test notice")
 
-        def refresh(version):
-            digest = seed(self.source, tag=5, extra=files, profile=profile)
+        def refresh(version, previous=5):
+            digest = seed(self.source, tag=previous, extra=files, profile=profile)
             return core.pack(
-                self.source, digest, repo, ("v5", core.sha(archive)), archive,
-                self.work / "result", expected_version=version,
+                self.source,
+                digest,
+                repo,
+                ("v5", core.sha(archive)),
+                archive,
+                self.work / "result",
+                expected_version=version,
             )
+
+        def inspect_pack(args, **kwargs):
+            self.assertEqual(args[args.index("-LocalArchive") + 1], str(archive))
+            self.assertEqual(core.read(Path(args[args.index("-AppProfile") + 1])), profile)
+            raise InterruptedError("Stop before starting PowerShell")
+
+        with patch.object(core.subprocess, "run", side_effect=inspect_pack):
+            with self.assertRaises(InterruptedError):
+                refresh("1.2.3-build.4", previous=4)
 
         with patch.object(core.subprocess, "run") as run:
             self.assertIsNone(refresh("1.2.3-build.4"))
@@ -184,7 +208,12 @@ class RefreshTests(unittest.TestCase):
         products = core.read(core.ROOT / "catalog/apps.json")
         for key, spec in products.items():
             meta = {"Id": key, "Entry": spec["Entry"]}
+            if "InstallFolder" in spec:
+                meta["Folder"] = spec["InstallFolder"]
             payload = dict.fromkeys([spec["Entry"], spec["Cli"], *spec["RequiredFiles"]])
+            if key == "suite":
+                with self.assertRaisesRegex(ValueError, "program folder"):
+                    core.validate_product(spec["Repository"], dict(meta, Folder=r"C:\AI"), payload)
             self.assertTrue(core.validate_product(spec["Repository"], meta, payload))
             del payload[spec["RequiredFiles"][0]]
             with self.assertRaises(ValueError):

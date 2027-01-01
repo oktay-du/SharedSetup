@@ -5,7 +5,8 @@ namespace SharedSetup;
 
 internal static class ReleaseCatalog
 {
-    internal record Contract(string Repository,string Entry,string Cli,string Check,string Mcp,string[] RequiredFiles,string[] OptionalTargets);
+    internal record Contract(string Repository,string Entry,string Cli,string Check,string Mcp,string[] RequiredFiles,string[] OptionalTargets,
+        [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? InstallFolder=null);
     static byte[] Load(string name){
         using var stream=typeof(ReleaseCatalog).Assembly.GetManifestResourceStream(name)??throw new InvalidDataException(name);
         using var ms=new MemoryStream();
@@ -17,6 +18,7 @@ internal static class ReleaseCatalog
     public static object Snapshot()=>new{repository="oktay-du/SharedSetup",windows=Targets,apps=Apps};
     public static void Check(Profile profile,Dictionary<string,string> files){
         if(!Apps.TryGetValue(profile.Id,out var spec))return; // third-party products are supported
+        if(spec.InstallFolder!=null) Safe.Check(profile.Folder==spec.InstallFolder,"Unexpected program folder for "+profile.Id);
         Safe.Check(profile.Entry==spec.Entry,"Unexpected desktop entry for "+profile.Id);
         foreach(string key in spec.RequiredFiles.Append(spec.Cli).Append(spec.Entry)){
             Safe.Relative(key);
