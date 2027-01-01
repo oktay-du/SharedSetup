@@ -58,6 +58,14 @@ static class SetupServer
         object Result(string text,bool isError=false)=>new {isError,content=new[]{new {type="text",text}}};
         try{
             var opt=Choose(pkg,engine);
+            // A retry must never reinstall an identical payload or silently initiate repair.
+            // Revalidate the files with the normal read-only plan, including the transaction lock.
+            if(opt.Action=="update" && engine.SameBuild){
+                var check=engine.Run(opt with {Action="repair"},false);
+                Safe.Check(engine.SameBuild && opt==Choose(pkg,engine),"Local state changed. Request a new plan.");
+                return Result($"{pkg.App.Name} · {pkg.App.Version} · build {pkg.App.BuildRevision} already registered at {opt.Target}. "+
+                    "No upgrade needed. No files changed. Repair preview only:\n"+check);
+            }
             Safe.Check(name=="setup_plan"||name=="setup_"+opt.Action,"Action does not match local registration. Run setup_plan.");
             var summary=engine.Run(opt,false);
             if(name=="setup_plan")return Result($"{pkg.App.Name} · {opt.Action} · {opt.Target}\n"+summary);

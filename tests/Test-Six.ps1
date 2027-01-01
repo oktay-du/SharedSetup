@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-param([string]$Fixtures,[string]$Engine="$PSScriptRoot\..\dist\SharedSetup.exe")
+param([string]$Fixtures,[switch]$RepeatOnly,[string]$Engine="$PSScriptRoot\..\dist\SharedSetup.exe")
 $ErrorActionPreference='Stop'
 $Engine=(Resolve-Path -LiteralPath $Engine).Path
 $work=Join-Path ([IO.Path]::GetTempPath()) ('SharedSetup-tests-'+[guid]::NewGuid().ToString('N'))
@@ -20,8 +20,57 @@ function Invoke-PlanTest([string]$Exe,[string[]]$Params,[bool]$Reject=$false){
     if($Reject -and !$msg){throw 'Expected diagnostic'}
 }
 try{
+    $local=[Environment]::GetFolderPath('LocalApplicationData')
+    if(!$Fixtures){
+        # A unique synthetic product keeps this separate from every real app receipt.
+        $id='test-retry-'+[guid]::NewGuid().ToString('N')
+        $dir=Join-Path $work 'demo'
+        [void][IO.Directory]::CreateDirectory($dir)
+        'Example' | Set-Content "$dir\example.exe"
+        'License' | Set-Content "$dir\LICENSE"
+        $exe="$work\retry.exe"
+        $app=@{Id=$id;Name=$id;Folder=$id;Version='1.0.0';BuildRevision=1;Entry='example.exe';Preserve=@();Licenses=@('LICENSE')}
+        $app | ConvertTo-Json | Set-Content "$work\retry.json"
+        Invoke-PlanTest $Engine @('--pack',"$work\retry.json",$dir,$exe)
+        Invoke-PlanTest $exe @('--info',"$work\meta.json")
+        $bundle=Get-Content "$work\meta.json" -Raw | ConvertFrom-Json -AsHashtable
+        $receipt=Join-Path $local "SharedSetup\v1\$id"
+        $state=Join-Path $receipt state.json
+        $before=(Get-FileHash "$dir\example.exe").Hash
+        [void](New-Item -ItemType Directory -Path $receipt -ErrorAction Stop)
+        try{
+            @{Bundle=$bundle;Root=$dir;Desktop=$false;Menu=$false;PathAdded=$false;Maintenance=(Join-Path $receipt (('A'*64)+'.exe'))} |
+                ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $state -Encoding utf8NoBOM
+            $stateDigest=(Get-FileHash $state).Hash
+            $start=[Diagnostics.ProcessStartInfo]::new($exe)
+            $start.UseShellExecute=$false
+            $start.WindowStyle='Hidden'
+            $start.RedirectStandardInput=$true
+            $start.RedirectStandardOutput=$true
+            $start.ArgumentList.Add('--setup-mcp')
+            $child=[Diagnostics.Process]::Start($start)
+            $reply=$child.StandardOutput.ReadToEndAsync()
+            $child.StandardInput.WriteLine('{"id":1,"jsonrpc":"2.0","method":"tools/call","params":{"name":"setup_plan","arguments":{}}}')
+            $child.StandardInput.WriteLine('{"id":2,"jsonrpc":"2.0","method":"tools/call","params":{"name":"setup_update","arguments":{}}}')
+            $child.StandardInput.Close()
+            if(!$child.WaitForExit(60000)){ $child.Kill(); throw 'MCP planning timeout' }
+            $rows=@($reply.Result.Trim() -split '\r?\n')
+            if($child.ExitCode -ne 0 -or $rows.Count -ne 2){throw "Unexpected MCP reply $rows"}
+            foreach($row in $rows){
+                $response=($row|ConvertFrom-Json).result
+                if($response.isError -or $response.content[0].text -notmatch 'already registered'){throw "Unexpected MCP result $row"}
+            }
+            if((Get-FileHash $state).Hash -ne $stateDigest -or @(Get-ChildItem -LiteralPath $receipt -Force).Count -ne 1 -or
+                (Get-FileHash "$dir\example.exe").Hash -ne $before){throw 'MCP changed the registration or executable'}
+            Write-Output 'Repeated MCP plan and update OK'
+        }finally{
+            [IO.File]::Delete($state)
+            [IO.Directory]::Delete($receipt)
+        }
+        if($RepeatOnly){return}
+    }
     foreach($id in 'llm','phi','mining-fleet','multitunneldl','suite','dna'){
-        if(Test-Path -LiteralPath "$env:LOCALAPPDATA\SharedSetup\v1\$id\state.json"){throw "Existing receipt for $id. Run on a clean test account."}
+        if(Test-Path -LiteralPath "$local\SharedSetup\v1\$id\state.json"){throw "Existing receipt for $id. Run on a clean test account."}
         $exe="$work\$id.exe"
         $profile="$work\app.json"
         if($Fixtures){
