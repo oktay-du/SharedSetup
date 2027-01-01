@@ -50,7 +50,17 @@ try{
                 'Example' | Set-Content -LiteralPath $file
             }
             'License text'|Set-Content "$dir\LICENSE"
-            @{Id=$id;Name="Test $id";Folder="Demo-$id";Version='1.0.0';BuildRevision=1;Entry=$spec.Entry;Preserve=@('Profiles');Licenses=@('LICENSE')}|ConvertTo-Json|Set-Content $profile
+            $app=@{Id=$id;Name="Test $id";Folder=($spec.InstallFolder ?? "Demo-$id");Version='1.0.0';BuildRevision=1;Entry=$spec.Entry;Preserve=@('Profiles');Licenses=@('LICENSE')}
+            if($id -eq 'suite'){
+                if($app.Folder -cne 'AI-Suite'){throw 'Expected the dedicated AI Suite folder'}
+                $legacy=$app.Clone()
+                $legacy.Folder='C:\AI'
+                $legacy|ConvertTo-Json|Set-Content $profile
+                Invoke-PlanTest $Engine @('--pack',$profile,$dir,$exe) $true
+                if((Get-Content "$work\log.txt" -Raw) -notmatch 'Unexpected program folder for suite' -or
+                    (Test-Path -LiteralPath $exe)){throw 'The shared AI folder was not rejected cleanly'}
+            }
+            $app|ConvertTo-Json|Set-Content $profile
             Invoke-PlanTest $Engine @('--pack',$profile,$dir,$exe)
             Invoke-PlanTest $exe @('--plan','adopt',$dir)
             if($id -eq 'multitunneldl'){
