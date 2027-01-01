@@ -8,6 +8,7 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if(args is ["--package-dependencies"]){JsonSerializer.Serialize(Console.OpenStandardOutput(),ReleaseCatalog.Snapshot());return 0;}
         if(args is ["--build-inventory-check"])return BuildInventory.Check();
         if(args is ["--repair-system-path" or "--undo-system-path","--confirm"]){
             try{PathMaintenance.RepairSystem(args[0]=="--undo-system-path");return 0;}
@@ -158,6 +159,7 @@ static class Program
                 return 0;
             }
             var engine=new Engine(pkg);
+            if(args is ["--setup-mcp"]){ ApplicationConfiguration.Initialize(); return SetupServer.Run(pkg,engine); }
             if(args is ["--detect",var detected]){
                 Safe.Save(detected,new {Registered=engine.State?.Root,Legacy=LegacyData.Discover(pkg.App).ToArray()});
                 return 0;
@@ -217,7 +219,7 @@ static class Program
                 File.WriteAllText(report,result);
             return 0;
         } catch(Exception ex){
-            if(gui)MessageBox.Show(ex.Message,"SharedSetup v4.5",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            if(gui)MessageBox.Show(ex.Message,"SharedSetup v4.6",MessageBoxButtons.OK,MessageBoxIcon.Error);
             else if(!args[0].StartsWith("--python-",StringComparison.Ordinal) && Environment.GetEnvironmentVariable("SHAREDSETUP_REPORT") is string log)
                 File.WriteAllText(log,ex.Message);
             return 1;
@@ -256,7 +258,7 @@ class Wizard:Form
         folder.TextChanged+=(_,_)=>UpdateBudget();
         path.CheckedChanged+=(_,_)=>UpdateBudget();
         engine=service;
-        Text=pkg.App.Name+" · SharedSetup v4.5";
+        Text=pkg.App.Name+" · SharedSetup v4.6";
         StartPosition=FormStartPosition.CenterScreen;
         Font=new Font("Segoe UI",10);
         ClientSize=new Size(840,600);

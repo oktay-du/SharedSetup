@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [AI-Suite, MultiTunnelDL, Mining-Fleet-Suite, DNA-Workbench-Suite, llm-autotune-bot, phi-silica-rtx-app]
+        project: [NVUNLOCKwVENTOY, AI-Suite, MultiTunnelDL, Mining-Fleet-Suite, DNA-Workbench-Suite, llm-autotune-bot, phi-silica-rtx-app]
     steps:
       - name: Request a read-only build on the default branch
         env:

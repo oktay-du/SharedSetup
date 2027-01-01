@@ -250,7 +250,7 @@ class Engine(Package package)
             if(PathBudget.Warn(chars))summary+="\n⚠ cmd.exe: limited space for build tools.";
             if(longest>=PathBudget.LegacyFileLimit)summary+="\n⚠ Long file paths may affect legacy tools.";
         }
-        summary+=$"\nSharedSetup v4 · {App.Id} · {App.Version} (r{App.BuildRevision})";
+        summary+=$"\nSharedSetup v5 · {App.Id} · {App.Version} (r{App.BuildRevision})";
         if(remove)summary+="\n"+edits.Where(e=>e.Before!=null).Sum(e=>new FileInfo(e.File).Length)+" B\n"+string.Join("\n",edits.Select(e=>e.File));
         if(imported) summary+="\n"+old!.Bundle.App.Version+" · "+prior.Count+" ✓";
         if(o.Action=="update"){

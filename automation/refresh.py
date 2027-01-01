@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = "oktay-du/SharedSetup"
 ASSET = "SharedSetup-win-x64.zip"
 PRODUCTS = {
+    "NVUNLOCKwVENTOY": "nvunlockwventoy",
     "AI-Suite": "suite",
     "MultiTunnelDL": "multitunneldl",
     "Mining-Fleet-Suite": "mining-fleet",
@@ -144,6 +145,16 @@ def publish_candidate(result, out):
             time.sleep(delay)
 
 
+def validate_product(repo, app, files):
+    # This file is part of the pinned oktay-du/SharedSetup action checkout.
+    spec = read(ROOT / "catalog/apps.json")[app["Id"]]
+    targets = read(ROOT / "catalog/windows.json")["Versions"]
+    require(spec["Repository"] == repo and spec["Entry"] == app["Entry"], "Wrong SharedSetup product")
+    require(set(spec["OptionalTargets"]) <= targets.keys(), "Unknown dependency ID")
+    require({spec["Cli"], spec["Entry"], *spec["RequiredFiles"]} <= files.keys(), "Missing desktop, CLI, MCP or runtime")
+    return {key: targets[key] for key in spec["OptionalTargets"]}
+
+
 def pack(seed, seed_hash, repo, release, archive, out, *, expected_version=None):
     """Use a fresh output directory. Never replace the input or an approved download."""
     tag, release_hash = release
@@ -175,7 +186,11 @@ def pack(seed, seed_hash, repo, release, archive, out, *, expected_version=None)
         payload.mkdir()
         previous, meta = unpack(seed, seed_hash, product, payload)
         app = meta["App"]
-        require(not expected_version or app["Version"] == expected_version, "App tag mismatch")
+        if expected_version:
+            base, _, revision = expected_version.partition("-build.")
+            require(app["Version"] == base, "App tag mismatch")
+            require(not revision or str(app.get("BuildRevision")) == revision, "Build revision mismatch")
+        validate_product(repo, app, meta["Files"])
         require(int(tag[1:]) >= previous, "Setup downgrade")
         if int(tag[1:]) == previous:
             require(engine == meta["Engine"].lower(), "Changed engine under existing tag")

@@ -11,7 +11,7 @@ $source=(Resolve-Path -LiteralPath $Installer).Path
 if([IO.Path]::GetExtension($source) -ine '.exe'){throw 'Expected packed Windows EXE'}
 $manifest=Get-Content -LiteralPath "$source.lock.json" -Raw | ConvertFrom-Json
 $hash=(Get-FileHash -LiteralPath $source).Hash
-if($manifest.setupVersion -cne 'v4' -or $manifest.installerDigest -ne $hash){throw 'Installer lock mismatch'}
+if($manifest.setupVersion -cne 'v5' -or $manifest.installerDigest -ne $hash){throw 'Installer lock mismatch'}
 $cert=Get-Item -LiteralPath "Cert:\$Store\My\$Thumbprint" -ErrorAction Stop
 if(!$cert.HasPrivateKey -or $cert.NotBefore -gt (Get-Date) -or $cert.NotAfter -le (Get-Date) -or
    '1.3.6.1.5.5.7.3.3' -notin @($cert.Extensions | Where-Object {$_ -is [Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]} | ForEach-Object {$_.EnhancedKeyUsages.Value})){throw 'Valid code signing key required'}

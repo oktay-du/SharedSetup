@@ -100,7 +100,7 @@ static class Safe
 record Bundle(Profile App,Dictionary<string,string> Files,string Engine,Baseline[]? Baselines=null);
 class Package : IDisposable
 {
-    const string Tag="SharedSetup-v4!";
+    const string Tag="SharedSetup-v5!";
     public static bool Packed(){
         using var s=File.OpenRead(Self);
         return Envelope.Locate(s,Tag)>0;
@@ -143,6 +143,7 @@ class Package : IDisposable
                         }
                     }
                     Add(root);
+                    ReleaseCatalog.Check(app,files);
                     Safe.Check(files.ContainsKey(app.Entry) && app.Licenses.All(files.ContainsKey),"Launcher or license missing");
                     foreach(var license in app.Licenses){
                         string text=File.ReadAllText(Safe.Child(root,license));
@@ -161,7 +162,7 @@ class Package : IDisposable
                 f.Write(Encoding.ASCII.GetBytes(Tag));
             }
             File.Move(tmp,target);
-            Safe.Save(target+".lock.json",new {setupVersion="v4",buildRevision=app.BuildRevision,baselineDigest=pin,setupDigest=Safe.Hash(Self),
+            Safe.Save(target+".lock.json",new {setupVersion="v5",buildRevision=app.BuildRevision,baselineDigest=pin,setupDigest=Safe.Hash(Self),
                 profileDigest=Safe.Hash(profile),installerDigest=Safe.Hash(target),
                 payloadDigest=Safe.Hash(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(files)))});
         } finally { if(File.Exists(tmp)) File.Delete(tmp); }
@@ -231,6 +232,7 @@ class Package : IDisposable
         Info=JsonSerializer.Deserialize<Bundle>(meta)!;
         Safe.Check(Info.Engine==engine,"Engine checksum mismatch");
         App.Validate();
+        ReleaseCatalog.Check(App,Info.Files);
         foreach(var b in Info.Baselines??[])b.Validate(App);
         var keys=new HashSet<string>(Safe.Eq);
         foreach(var key in Info.Files.Keys){Safe.Relative(key);Safe.Check(keys.Add(key) && !Safe.Eq.Equals(key,".sharedsetup"));}

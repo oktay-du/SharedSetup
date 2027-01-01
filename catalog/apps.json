@@ -1,0 +1,130 @@
+{
+  "suite": {
+    "Repository": "AI-Suite",
+    "Entry": "AI-Suite.exe",
+    "Cli": "AI-Suite-CLI.exe",
+    "Check": "--cli actions.list",
+    "Mcp": "--mcp",
+    "RequiredFiles": [
+      ".suite-runtime-31411/Scripts/python.exe",
+      "qwen4-stack/suite-mcp.py"
+    ],
+    "OptionalTargets": [
+      "Microsoft.PowerShell",
+      "Gyan.FFmpeg.Shared",
+      "Nvidia.CUDA"
+    ]
+  },
+  "mining-fleet": {
+    "Repository": "Mining-Fleet-Suite",
+    "Entry": "MiningFleet.exe",
+    "Cli": "MiningFleet.exe",
+    "Check": "--cli commands",
+    "Mcp": "--mcp",
+    "RequiredFiles": [
+      "_internal/fleet.py",
+      "_internal/suite_link.py",
+      "_internal/python314.dll"
+    ],
+    "OptionalTargets": [
+      "Microsoft.PowerShell",
+      "7zip.7zip"
+    ]
+  },
+  "multitunneldl": {
+    "Repository": "MultiTunnelDL",
+    "Entry": "MultiTunnelDL starten.exe",
+    "Cli": "dist/Windows/multitunneldl-cli.exe",
+    "Check": "schema",
+    "Mcp": "mcp",
+    "RequiredFiles": [
+      "dist/Windows/runtime/dotnet.exe",
+      "dist/Windows/multitunneldl-cli.dll"
+    ],
+    "OptionalTargets": [
+      "Gyan.FFmpeg.Shared",
+      "yt-dlp.yt-dlp",
+      "aria2.aria2",
+      "DenoLand.Deno"
+    ]
+  },
+  "dna": {
+    "Repository": "DNA-Workbench-Suite",
+    "Entry": "DNA_Launcher.exe",
+    "Cli": "DNA.cmd",
+    "Check": "commands",
+    "Mcp": "mcp",
+    "RequiredFiles": [
+      "DNA_Software/Launcher/dna_cli.py",
+      "DNA_Software/Windows/Python/cpython-3.14.11-amd64/python.exe"
+    ],
+    "OptionalTargets": [
+      "Microsoft.PowerShell",
+      "Microsoft.DotNet.DesktopRuntime.10"
+    ]
+  },
+  "llm": {
+    "Repository": "llm-autotune-bot",
+    "Entry": "LLM Autotune Bot.exe",
+    "Cli": "LLM Autotune Bot.exe",
+    "Check": "--cli commands",
+    "Mcp": "--cli mcp",
+    "RequiredFiles": [
+      "llm_autotune_bot/control.py",
+      "llm_autotune_bot/__main__.py"
+    ],
+    "OptionalTargets": [
+      "Microsoft.PowerShell",
+      "Nvidia.CUDA"
+    ]
+  },
+  "phi": {
+    "Repository": "phi-silica-rtx-app",
+    "Entry": "Phi Silica RTX.exe",
+    "Cli": "Phi Silica RTX.exe",
+    "Check": "--cli commands",
+    "Mcp": "--cli mcp",
+    "RequiredFiles": [
+      "agent.py",
+      "app_control_v1.py",
+      "bridge.py"
+    ],
+    "OptionalTargets": [
+      "Microsoft.PowerShell",
+      "Microsoft.DotNet.DesktopRuntime.10"
+    ]
+  },
+  "nvunlockwventoy": {
+    "Repository": "NVUNLOCKwVENTOY",
+    "Entry": "NVUNLOCKwVENTOY.exe",
+    "Cli": "nvunlock-cli.exe",
+    "Check": "commands",
+    "Mcp": "mcp",
+    "RequiredFiles": [
+      "NVUNLOCK-USB.ps1",
+      "nvunlock.ps1"
+    ],
+    "OptionalTargets": [
+      "Microsoft.PowerShell",
+      "7zip.7zip"
+    ]
+  },
+  "sharedsetup": {
+    "Repository": "SharedSetup",
+    "Entry": "SharedSetup.exe",
+    "Cli": "SharedSetup.exe",
+    "Check": "--package-dependencies",
+    "Mcp": "--mcp",
+    "RequiredFiles": [
+      "Pack.ps1",
+      "Resolve.ps1",
+      "catalog/windows.json",
+      "catalog/apps.json"
+    ],
+    "OptionalTargets": [
+      "Microsoft.PowerShell",
+      "Microsoft.DotNet.SDK.10",
+      "GitHub.cli"
+    ]
+  }
+}

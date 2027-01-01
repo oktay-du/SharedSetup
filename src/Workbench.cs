@@ -62,7 +62,7 @@ static class Workbench
     }
     static object Reply(JsonElement message){
         string method=message.GetProperty("method").GetString()!;
-        if(method=="initialize")return new{protocolVersion="2025-03-26",capabilities=new{tools=new{}},serverInfo=new{name="sharedsetup",version="4.1.0"},instructions="Call apps_catalog first. Target PC must be explicit for startup changes. Ask before changing login state or starting an app."};
+        if(method=="initialize")return new{protocolVersion="2025-03-26",capabilities=new{tools=new{}},serverInfo=new{name="sharedsetup",version="4.6.0"},instructions="Call apps_catalog first. Target PC must be explicit for startup changes. Ask before changing login state or starting an app."};
         if(method=="ping")return new{};
         if(method=="tools/list"){
             var tools=new List<object>{

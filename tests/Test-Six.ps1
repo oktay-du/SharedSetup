@@ -43,9 +43,14 @@ try{
                 [void][IO.Directory]::CreateDirectory("$dir\dist\Windows")
                 'demo'|Set-Content "$dir\dist\Windows\demo.dat"
             }
-            'Example'|Set-Content "$dir\demo.exe"
+            $spec=(Get-Content "$PSScriptRoot/../catalog/apps.json" -Raw | ConvertFrom-Json -AsHashtable)[$id]
+            foreach($part in @($spec.Entry,$spec.Cli)+@($spec.RequiredFiles)){
+                $file=Join-Path $dir $part
+                [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file))
+                'Example' | Set-Content -LiteralPath $file
+            }
             'License text'|Set-Content "$dir\LICENSE"
-            @{Id=$id;Name="Test $id";Folder="Demo-$id";Version='1.0.0';BuildRevision=1;Entry='demo.exe';Preserve=@('Profiles');Licenses=@('LICENSE')}|ConvertTo-Json|Set-Content $profile
+            @{Id=$id;Name="Test $id";Folder="Demo-$id";Version='1.0.0';BuildRevision=1;Entry=$spec.Entry;Preserve=@('Profiles');Licenses=@('LICENSE')}|ConvertTo-Json|Set-Content $profile
             Invoke-PlanTest $Engine @('--pack',$profile,$dir,$exe)
             Invoke-PlanTest $exe @('--plan','adopt',$dir)
             if($id -eq 'multitunneldl'){
@@ -65,7 +70,7 @@ try{
         $s=($json|ConvertFrom-Json).sharedSetupV3
         if($json -match '\\' -or $s.appId -cne $id -or $s.schema -ne 3 -or $s.verified -ne $false -or !$s.roles.Count){throw 'Capability mismatch'}
         $lock=Get-Content "$exe.lock.json" -Raw|ConvertFrom-Json
-        if($lock.buildRevision -ne 1 -or $lock.setupVersion -cne 'v4' -or (Get-FileHash $exe).Hash -ne $lock.installerDigest){throw 'Invalid lock'}
+        if($lock.buildRevision -ne 1 -or $lock.setupVersion -cne 'v5' -or (Get-FileHash $exe).Hash -ne $lock.installerDigest){throw 'Invalid lock'}
         if(!$Fixtures -and $id -eq 'llm'){
             # Windows can hold the image mapping briefly after the child exits.
             # Only retry a sharing violation, never a failed integrity assertion.

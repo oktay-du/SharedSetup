@@ -82,8 +82,8 @@ class RefreshTests(unittest.TestCase):
         self.work = Path(temp.name)
         self.source = self.work / "input.exe"
 
-    def test_six_consumers(self):
-        self.assertEqual(len(core.PRODUCTS), 6)
+    def test_app_consumers(self):
+        self.assertEqual(len(core.PRODUCTS), 7)
         for repo, product in core.PRODUCTS.items():
             dest = self.work / product
             dest.mkdir()
@@ -107,6 +107,18 @@ class RefreshTests(unittest.TestCase):
                     ci.should_build(new, old, manual=True)
                 with self.assertRaises(ValueError):
                     ci.should_build(new, ("v4", H, A))
+
+    def test_dependency_contract(self):
+        products = core.read(core.ROOT / "catalog/apps.json")
+        for key, spec in products.items():
+            meta = {"Id": key, "Entry": spec["Entry"]}
+            payload = dict.fromkeys([spec["Entry"], spec["Cli"], *spec["RequiredFiles"]])
+            self.assertTrue(core.validate_product(spec["Repository"], meta, payload))
+            del payload[spec["RequiredFiles"][0]]
+            with self.assertRaises(ValueError):
+                core.validate_product(spec["Repository"], meta, payload)
+        name = "AI-Suite-1.5.5-x64.exe"
+        self.assertEqual(ci.asset_for(release(name, "v1.5.5-build.4", H), "AI-Suite"), (name, H))
 
     def test_release_validation(self):
         good = release(core.ASSET)

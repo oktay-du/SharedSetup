@@ -47,7 +47,7 @@ sealed class MachineDialog:Form
         language.SelectedIndex=lang??CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch{"de"=>1,"tr"=>2,_=>0};
     }
     void Reload(){
-        Text="SharedSetup v4 · "+T("Machine Python","Python für alle Benutzer","Sistem Python");
+        Text="SharedSetup v5 · "+T("Machine Python","Python für alle Benutzer","Sistem Python");
         close.Text=T("Close","Schließen","Kapat");
         packages.Text=T("Check Pythons…","Pythons prüfen…","Python ortamlarını denetle…");
         allow.Text=T("Approve for all users…","Für alle Benutzer freigeben…","Tüm kullanıcılar için onayla…");

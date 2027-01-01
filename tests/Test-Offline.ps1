@@ -13,7 +13,7 @@ try{
     [void][IO.Directory]::CreateDirectory($payload)
     foreach($name in 'LICENSE','THIRD_PARTY.md','Editor.exe'){'synthetic'|Set-Content (Join-Path $payload $name)}
     $profile="$PSScriptRoot\..\profile.example.json"
-    $opts=@{SetupTag='v4';LocalArchive=$Archive;Cache=$root;EngineSha256=$EngineSha256;ReleaseSha256=$ReleaseSha256}
+    $opts=@{SetupTag='v5';LocalArchive=$Archive;Cache=$root;EngineSha256=$EngineSha256;ReleaseSha256=$ReleaseSha256}
     $bad=$opts.Clone()
     $bad.EngineSha256='0'*64
     Assert-Rejected {& "$PSScriptRoot\..\Resolve.ps1" @bad} 'Unexpected engine digest'
@@ -23,7 +23,7 @@ try{
     $opts.SourceSha256=(Get-FileHash $profile).Hash
     $opts.AppProfile=$profile
     $build=& "$PSScriptRoot\..\Pack.ps1" @opts -Payload $payload -Output $file
-    if($build.setupVersion -cne 'v4'){throw 'Incorrect version'}
+    if($build.setupVersion -cne 'v5'){throw 'Incorrect version'}
     $check=& "$PSScriptRoot\..\CheckBuild.ps1" @opts -Installer $file
     if($check.rebuild){throw "Unexpected rebuild $($check.reasons)"}
     $opts.SourceSha256='0'*64

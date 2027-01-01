@@ -49,8 +49,8 @@ def asset_for(release, app=None):
         require(re.fullmatch(r"v[1-9]\d{0,8}", tag), "Unexpected SharedSetup tag")
         names = {ASSET.lower()}
     else:
-        require(re.fullmatch(r"v?\d+\.\d+\.\d+", tag), "Expected an application version tag")
-        version = tag.removeprefix("v")
+        require(re.fullmatch(r"v?\d+\.\d+\.\d+(?:-build\.[1-9]\d{0,6})?", tag), "Expected an application version tag")
+        version = tag.removeprefix("v").split("-build.")[0]
         stems = {app.lower()}
         if app == "Mining-Fleet-Suite":
             stems.add("miningfleet")

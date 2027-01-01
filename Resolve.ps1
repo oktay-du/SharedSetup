@@ -13,7 +13,7 @@ $ErrorActionPreference='Stop'
 if($Repository -cnotmatch '^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$'){throw 'Invalid repository'}
 if($SetupTag -and (!$EngineSha256 -or !$ReleaseSha256)){throw 'Pinned builds require both SHA-256 values'}
 if($LocalArchive){
-    if($SetupTag -cne 'v4' -or !$ReleaseSha256 -or !$EngineSha256){throw 'Private builds require v4 and both pins'}
+    if($SetupTag -cne 'v5' -or !$ReleaseSha256 -or !$EngineSha256){throw 'Private builds require v5 and both pins'}
     $tag=$SetupTag
     $zip=(Resolve-Path -LiteralPath $LocalArchive).Path
     $sha=(Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()

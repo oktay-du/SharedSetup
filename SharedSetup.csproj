@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DebugType>none</DebugType>
-    <Version>4.5.1</Version>
+    <Version>4.6.0</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
     <SelfContained>true</SelfContained>
@@ -16,6 +16,8 @@
   </PropertyGroup>
   <ItemGroup><Compile Remove="tests/**/*.cs" /></ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="catalog/apps.json" LogicalName="SharedSetup.apps.json" />
+    <EmbeddedResource Include="catalog/windows.json" LogicalName="SharedSetup.windows.json" />
     <EmbeddedResource Include="NetworkInventory.ps1" LogicalName="SharedNetwork.Inventory" />
     <EmbeddedResource Include="NetworkAssets/ArtCraft.json" LogicalName="SharedNetwork.ArtCraft" />
     <EmbeddedResource Include="NetworkAssets/SharedApps.py" LogicalName="SharedNetwork.Bridge" />
