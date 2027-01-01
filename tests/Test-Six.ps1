@@ -65,7 +65,7 @@ try{
         $s=($json|ConvertFrom-Json).sharedSetupV3
         if($json -match '\\' -or $s.appId -cne $id -or $s.schema -ne 3 -or $s.verified -ne $false -or !$s.roles.Count){throw 'Capability mismatch'}
         $lock=Get-Content "$exe.lock.json" -Raw|ConvertFrom-Json
-        if($lock.buildRevision -ne 1 -or $lock.setupVersion -cne 'v3' -or (Get-FileHash $exe).Hash -ne $lock.installerDigest){throw 'Invalid lock'}
+        if($lock.buildRevision -ne 1 -or $lock.setupVersion -cne 'v4' -or (Get-FileHash $exe).Hash -ne $lock.installerDigest){throw 'Invalid lock'}
         if(!$Fixtures -and $id -eq 'llm'){
             # Windows can hold the image mapping briefly after the child exits.
             # Only retry a sharing violation, never a failed integrity assertion.

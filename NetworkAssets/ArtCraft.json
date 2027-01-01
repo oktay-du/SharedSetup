@@ -1,0 +1,117 @@
+[
+  {
+    "id": "photocraft",
+    "binary": "photocraft",
+    "name": "PhotoCraft"
+  },
+  {
+    "id": "vectorcraft",
+    "binary": "vectorcraft",
+    "name": "VectorCraft"
+  },
+  {
+    "id": "filmcraft",
+    "binary": "filmcraft",
+    "name": "FilmCraft"
+  },
+  {
+    "id": "lightcraft",
+    "binary": "lightcraft",
+    "name": "LightCraft"
+  },
+  {
+    "id": "pdfcraft",
+    "binary": "pdfcraft",
+    "name": "PdfCraft"
+  },
+  {
+    "id": "effectcraft",
+    "binary": "effectcraft",
+    "name": "EffectCraft"
+  },
+  {
+    "id": "anicraft",
+    "binary": "anicraft",
+    "name": "AniCraft"
+  },
+  {
+    "id": "designcraft",
+    "binary": "designcraft",
+    "name": "DesignCraft"
+  },
+  {
+    "id": "figcraft",
+    "binary": "figcraft",
+    "name": "FigCraft"
+  },
+  {
+    "id": "wordcraft",
+    "binary": "wordcraft",
+    "name": "WordCraft"
+  },
+  {
+    "id": "soundcraft",
+    "binary": "soundcraft",
+    "name": "SoundCraft"
+  },
+  {
+    "id": "deckcraft",
+    "binary": "deckcraft",
+    "name": "DeckCraft"
+  },
+  {
+    "id": "cadcraft",
+    "binary": "cadcraft",
+    "name": "CADCraft"
+  },
+  {
+    "id": "gridcraft",
+    "binary": "gridcraft",
+    "name": "GridCraft"
+  },
+  {
+    "id": "texturecraft",
+    "binary": "texturecraft",
+    "name": "TextureCraft"
+  },
+  {
+    "id": "materialcraft",
+    "binary": "materialcraft",
+    "name": "MaterialCraft"
+  },
+  {
+    "id": "craft-anything",
+    "binary": "craft-anything",
+    "name": "Craft Anything"
+  },
+  {
+    "id": "stencilcraft",
+    "binary": "stencilcraft",
+    "name": "StencilCraft"
+  },
+  {
+    "id": "loopcraft",
+    "binary": "loopcraft",
+    "name": "LoopCraft"
+  },
+  {
+    "id": "boxcraft",
+    "binary": "boxcraft",
+    "name": "BoxCraft"
+  },
+  {
+    "id": "solidcraft",
+    "binary": "solidcraft",
+    "name": "SolidCraft"
+  },
+  {
+    "id": "mailcraft",
+    "binary": "mailcraft",
+    "name": "MailCraft"
+  },
+  {
+    "id": "notecraft",
+    "binary": "notecraft",
+    "name": "NoteCraft"
+  }
+]

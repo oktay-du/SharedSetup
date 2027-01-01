@@ -6,7 +6,9 @@
 
 **Build one EXE for setup and repair.** Turn an app folder and a JSON profile into a Windows installer. Run the same EXE to update, repair, move or remove the app.
 
-[Project website](https://oktay-du.github.io/SharedSetup/) · [Latest stable release](https://github.com/oktay-du/SharedSetup/releases/latest) · [Upgrade guide](UPGRADE.md)
+[Project website](https://oktay-du.github.io/SharedSetup/) · [Latest stable release](https://github.com/oktay-du/SharedSetup/releases/latest) · [Upgrade guide](UPGRADE.md) · [Windows build paths](BUILD-PATH.md) · [Dependency checks and updates](DEPENDENCIES.md)
+
+See the [v4 candidate guide](V4.md) for profile migration, empty-folder handling, device checks and optional publisher signing.
 
 Windows packaging teams can now review [machine-wide Python approval and offline builds](V3.md). The resolver uses the latest stable engine by default. To reproduce a build, pin the engine tag and both SHA-256 values.
 

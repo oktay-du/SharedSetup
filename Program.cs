@@ -8,23 +8,131 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if(args is ["--build-inventory-check"])return BuildInventory.Check();
+        if(args is ["--repair-system-path" or "--undo-system-path","--confirm"]){
+            try{PathMaintenance.RepairSystem(args[0]=="--undo-system-path");return 0;}
+            catch(Exception e){Console.Error.WriteLine(e.Message);return 1;}
+        }
+        if(args is ["--dependencies",var appId]){
+            JsonSerializer.Serialize(Console.OpenStandardOutput(),BuildInventory.Report(appId));
+            return 0;
+        }
+        if(args is ["--dependency-status"] or ["--dependency-updates"]){
+            try{
+                var inventory=DependencyBaseline.Read(args[0]=="--dependency-updates");
+                Console.Error.WriteLine($"{TargetFeed.Status} r{TargetFeed.Current.Revision}");
+                JsonSerializer.Serialize(Console.OpenStandardOutput(),inventory);
+                return 0;
+            }catch(Exception e){Console.Error.WriteLine(e.Message);return 1;}
+        }
+        if(args is ["--system-path-plan"]){
+            var plan=PathMaintenance.SystemPlan();
+            JsonSerializer.Serialize(Console.OpenStandardOutput(),new {plan.Changes,plan.Review});
+            return 0;
+        }
+        if(args is ["--test-commands","--confirm"]){
+            try{JsonSerializer.Serialize(Console.OpenStandardOutput(),VersionProbe.Check());return 0;}
+            catch(Exception e){Console.Error.WriteLine(e.Message);return 1;}
+        }
+        if(args is ["--user-path-plan"]){
+            var plan=PathMaintenance.UserPlan(Engine.UserPath(),PathMaintenance.MachineRaw);
+            JsonSerializer.Serialize(Console.OpenStandardOutput(),new {plan.Changes,plan.Review});
+            return 0;
+        }
+        if(args is ["--repair-user-path" or "--undo-user-path","--confirm"]){
+            try{PathMaintenance.RepairUser(args[0]=="--undo-user-path");return 0;}
+            catch(Exception e){Console.Error.WriteLine(e.Message);return 1;}
+        }
+        if(args is ["--validate-targets",var windowsTargets]){
+            try{TargetFeed.Parse(File.ReadAllBytes(windowsTargets),TargetFeed.Embedded());return 0;}
+            catch(Exception e){Console.Error.WriteLine(e.Message);return 1;}
+        }
+        if(args is ["--dependency-ui"] or ["--dependency-ui",_]){
+            ApplicationConfiguration.Initialize();
+            int language=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch{"de"=>1,"tr"=>2,_=>0};
+            Application.Run(new BuildInventory(language,"",args.Length==2?args[1]:null));
+            return 0;
+        }
         bool gui=args.Length==0;
         try{
+            if(args is ["--admin-shell", var ticket] && Guid.TryParseExact(ticket,"N",out var token)){
+                ApplicationConfiguration.Initialize();MatrixSkin.Start();
+                return RightTerminal.AdminWindow(token);
+            }
+            if(args is ["--mcp"]){
+                Console.SetIn(new StreamReader(Console.OpenStandardInput(),new System.Text.UTF8Encoding(false)));
+                Console.SetOut(new StreamWriter(Console.OpenStandardOutput(),new System.Text.UTF8Encoding(false)){AutoFlush=true});
+                return Workbench.Server();
+            }
+            if(args is ["--control",var op,var targetPc,var appKey]){
+                using var output=Console.OpenStandardOutput();
+                JsonSerializer.Serialize(output,Workbench.Run(op,targetPc,appKey));
+                return 0;
+            }
+            if(args is ["--network-home"]){
+                using var hub=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Network.FileAt("SharedSetup.exe"),"--network"){UseShellExecute=false});
+                return 0;
+            }
+            if(args is ["--fleet-check",var resultFile]){
+                var hosts=FleetHost.Read();
+                var table=hosts.Select(async (host,idx)=>new {node=idx+1,platform=host.Kind,status=await host.Status()});
+                Safe.Save(resultFile,Task.WhenAll(table).GetAwaiter().GetResult());
+                return 0;
+            }
+            if(args is ["--network-catalog-check",var depot]){
+                Safe.Root(depot);
+                foreach(var app in ReleaseItem.All){
+                    var found=Directory.EnumerateFiles(depot,"*.exe",SearchOption.AllDirectories)
+                        .Where(f=>HomeInstall.Matches(app,f)).ToArray();
+                    Safe.Check(found.Length==1,app.Id);
+                    using var archive=System.IO.Compression.ZipFile.OpenRead(found[0]);
+                    using var assetJson=archive.GetEntry(".sharedsetup")!.Open();
+                    var releaseApp=JsonSerializer.Deserialize<Bundle>(assetJson)!.App;
+                    Safe.Check(releaseApp.Id==app.Id && releaseApp.Version==app.Version && releaseApp.Default==app.Root);
+                    Safe.Check(!HomeInstall.Matches(app,Package.Self));
+                }
+                return 0;
+            }
+            if(args is ["--network-inventory"] or ["--network-request",_,_])return Network.FleetRequest(args);
+            if((args is ["--network-setup"] || gui&&Safe.Eq.Equals(Path.GetFileName(Package.Self),"SharedSetup-Network.exe")) && !Package.Packed()){
+                ApplicationConfiguration.Initialize();MatrixSkin.Start();
+                using var parent=new Form();
+                NetworkPrereqs.Ensure(parent);
+                if(File.Exists(Network.FileAt("component.json"))&&!File.Exists(Network.FileAt("pair.json")))NetworkComponent.PairingHelp();
+                return 0;
+            }
+            if(args is ["--network-agent"])return File.Exists(Network.FileAt("pair.json"))?Network.Agent():0;
+            if(args is ["--network"] && !File.Exists(Network.FileAt("pair.json"))){
+                ApplicationConfiguration.Initialize();MatrixSkin.Start();
+                NetworkComponent.PairingHelp();
+                return 0;
+            }
+            if(args is ["--network" or "--network-check"] || gui && Safe.Eq.Equals(Path.GetFileName(Package.Self),"SharedSetup.exe") && (File.Exists(Network.FileAt("pair.json")) || File.Exists(Network.FileAt("component.json"))) && !Package.Packed()){
+                ApplicationConfiguration.Initialize();MatrixSkin.Start();
+                if(gui&&!File.Exists(Network.FileAt("pair.json"))){NetworkComponent.PairingHelp();return 0;}
+                using var hub=new NetworkDialog();
+                if(args is ["--network-check"])hub.Exercise();else Application.Run(hub);
+                return 0;
+            }
+            if(args is ["--dispatch",var pc,var product,var verb,var keyFile]){
+                File.WriteAllText(keyFile,Network.Enqueue(pc,product,verb));
+                return 0;
+            }
             if(gui && Safe.Eq.Equals(Path.GetFileName(Package.Self),"SharedSetup.exe") && !Package.Packed()){
-                ApplicationConfiguration.Initialize();
+                ApplicationConfiguration.Initialize();MatrixSkin.Start();
                 using var overview=new MachineDialog(false);
                 Application.Run(overview);
                 return 0;
             }
             if(args is ["--python-packages" or "--python-packages-check"]){
-                ApplicationConfiguration.Initialize();
+                ApplicationConfiguration.Initialize();MatrixSkin.Start();
                 if(args[0]=="--python-packages-check"){
                     for(int i=0;i<3;i++){using var test=new PythonPackages(i);test.Exercise();}
                 }else{using var window=new PythonPackages();Application.Run(window);}
                 return 0;
             }
             if(args is ["--python-ui" or "--python-ui-check"]){
-                ApplicationConfiguration.Initialize();
+                ApplicationConfiguration.Initialize();MatrixSkin.Start();
                 using var dialog=new MachineDialog(args[0]=="--python-ui");
                 if(args[0]=="--python-ui-check")dialog.Exercise();else Application.Run(dialog);
                 return 0;
@@ -50,16 +158,26 @@ static class Program
                 return 0;
             }
             var engine=new Engine(pkg);
+            if(args is ["--detect",var detected]){
+                Safe.Save(detected,new {Registered=engine.State?.Root,Legacy=LegacyData.Discover(pkg.App).ToArray()});
+                return 0;
+            }
+            if(args is ["--inspect-legacy",var sourceFolder,var reportPath]){
+                var layout=LegacyData.Match(pkg.App,sourceFolder);
+                Safe.Save(reportPath,new {Layout=layout,Recognized=layout!=null});
+                return layout==null?1:0;
+            }
             if(gui){
-                ApplicationConfiguration.Initialize();
+                ApplicationConfiguration.Initialize();MatrixSkin.Start();
                 using var wizard=new Wizard(pkg,engine);
                 Application.Run(wizard);
                 return 0;
             }
             if(args is ["--ui-check"]){
-                ApplicationConfiguration.Initialize();
+                ApplicationConfiguration.Initialize();MatrixSkin.Start();
                 using var form=new Wizard(pkg,engine);
                 form.Exercise();
+                NetworkComponent.VerifyIsolated(pkg);
                 return 0;
             }
             if(args is ["--info",var dest]){
@@ -74,9 +192,14 @@ static class Program
             bool execute=args[0]=="--apply";
             string action=args[1];
             var old=engine.State;
-            string folder=args.Length>2?args[2]:old?.Root??pkg.App.Default;
+            string folder=args.Length>2?args[2]:old?.Root??(action=="install"?PathMaintenance.Destination(pkg):pkg.App.Default);
             var flags=args.Skip(3).ToArray();
-            Safe.Check(flags.All(x=>x is "--confirm" or "--accept" or "--links" or "--desktop" or "--menu" or "--path" or "--no-desktop" or "--no-menu" or "--no-links" or "--no-path" or "--remove-program"));
+            string? legacy=null;
+            if(flags is ["--from-legacy",var origin,..]){
+                legacy=Safe.Root(origin);
+                flags=flags.Skip(2).ToArray();
+            }
+            Safe.Check(flags.All(x=>x is "--confirm" or "--accept" or "--links" or "--desktop" or "--menu" or "--path" or "--no-desktop" or "--no-menu" or "--no-links" or "--no-path" or "--network" or "--no-network" or "--remove-program"));
             Safe.Check(!execute||flags.Contains("--confirm") &&
                 (action is not ("install" or "update" or "repair" or "adopt")||flags.Contains("--accept")) &&
                 (action!="uninstall"||flags.Contains("--remove-program")),"Confirmation required");
@@ -88,13 +211,13 @@ static class Program
                 return yes||(!no&&installed);
             }
             var opt=new Options(action,folder,Toggle("desktop",old?.Desktop??true),
-                Toggle("menu",old?.Menu??true),Toggle("path",old?.PathAdded??true));
+                Toggle("menu",old?.Menu??true),Toggle("path",old?.PathAdded??true),legacy,Toggle("network",true));
             string result=engine.Run(opt,execute);
             if(Environment.GetEnvironmentVariable("SHAREDSETUP_REPORT") is string report)
                 File.WriteAllText(report,result);
             return 0;
         } catch(Exception ex){
-            if(gui)MessageBox.Show(ex.Message,"SharedSetup v3",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            if(gui)MessageBox.Show(ex.Message,"SharedSetup v4.5",MessageBoxButtons.OK,MessageBoxIcon.Error);
             else if(!args[0].StartsWith("--python-",StringComparison.Ordinal) && Environment.GetEnvironmentVariable("SHAREDSETUP_REPORT") is string log)
                 File.WriteAllText(log,ex.Message);
             return 1;
@@ -109,7 +232,10 @@ class Wizard:Form
     readonly FlowLayoutPanel bar=new(){Dock=DockStyle.Top,Height=58};
     readonly FlowLayoutPanel footer=new(){Dock=DockStyle.Bottom,Height=105,AutoScroll=true};
     readonly Panel page=new(){Dock=DockStyle.Fill,Padding=new Padding(0,12,0,12)};
+    string? legacy;
     readonly TextBox folder=new(){Width=470};
+    readonly CheckBox networkChoice=new(){Text="SharedSetup Network",Checked=true,AutoSize=true};
+    readonly Label networkHint=new(){AutoSize=true,MaximumSize=new Size(678,0),Margin=new Padding(5,2,0,7)};
     readonly CheckBox desktop=new(){Text="Desktop",Checked=true,AutoSize=true};
     readonly CheckBox menu=new(){Checked=true,AutoSize=true};
     readonly CheckBox path=new(){Text="PATH",Checked=true,AutoSize=true};
@@ -127,8 +253,10 @@ class Wizard:Form
     public Wizard(Package package,Engine service)
     {
         pkg=package;
+        folder.TextChanged+=(_,_)=>UpdateBudget();
+        path.CheckedChanged+=(_,_)=>UpdateBudget();
         engine=service;
-        Text=pkg.App.Name+" · SharedSetup v3";
+        Text=pkg.App.Name+" · SharedSetup v4.5";
         StartPosition=FormStartPosition.CenterScreen;
         Font=new Font("Segoe UI",10);
         ClientSize=new Size(840,600);
@@ -147,7 +275,17 @@ class Wizard:Form
         notice.BackColor=Color.FromArgb(21,40,43);
         notice.ForeColor=Color.WhiteSmoke;
         notice.Font=new Font("Segoe UI",11);
+        networkChoice.CheckedChanged+=(_,_)=>NetworkHint();
         ResetHome();
+    }
+    void NetworkHint(){
+        bool installed=NetworkComponent.Exists;
+        networkHint.ForeColor=networkChoice.Checked?SystemColors.ControlText:Color.DarkOrange;
+        networkHint.Text=networkChoice.Checked?
+            (installed?T("Update once per user. Pairing and settings are kept.","Einmal pro Benutzer aktualisieren. Kopplung und Einstellungen bleiben erhalten.","Kullanıcı başına güncellenir. Eşleştirme ve ayarlar korunur."):
+             T("Enable home network features after pairing the two PCs over SSH.","Nach der SSH-Kopplung stehen Heimnetzfunktionen zur Verfügung.","İki bilgisayarı SSH ile eşleştirdikten sonra ev ağı kullanılabilir.")):
+            (installed?T("Skipped. Existing network features stay available to all apps.","Übersprungen. Die vorhandenen Heimnetzfunktionen bleiben für alle Apps verfügbar.","Atlandı. Yüklü ağ bileşeni tüm uygulamalar için korunur."):
+             T("Without SharedSetup Network this PC has no home network features.","Ohne SharedSetup Network stehen auf diesem PC keine Heimnetzfunktionen zur Verfügung.","SharedSetup Network olmadan ev ağı özellikleri kullanılamaz."));
     }
     internal void Exercise(){
         Show();
@@ -156,6 +294,21 @@ class Wizard:Form
             HomePage();
             Application.DoEvents();
             Safe.Check(footer.Controls.Count>=4 && folder.Text.Length>0);
+            string previousFolder=folder.Text;
+            bool previousPath=path.Checked;
+            folder.Text=PathBudget.Short(pkg.App);
+            Safe.Check(budgetHint.Text.Contains("/8191")&&Path.IsPathFullyQualified(folder.Text));
+            folder.Text=Path.Combine(folder.Text,new string('d',130),new string('e',130));
+            Safe.Check(budgetHint.ForeColor==Color.Gold);
+            path.Checked=!previousPath;
+            folder.Text=previousFolder;
+            path.Checked=previousPath;
+            if(Network.Ids.Contains(pkg.App.Id)){
+                Safe.Check(networkChoice.Checked && networkChoice.Parent!=null && networkHint.Text.Length>0);
+                networkChoice.Checked=false;
+                Safe.Check(networkHint.ForeColor==Color.DarkOrange);
+                networkChoice.Checked=true;
+            }
             Catalog();
             action="install";
             Review();
@@ -166,7 +319,8 @@ class Wizard:Form
     }
     void ResetHome(){
         prior=engine.State;
-        folder.Text=prior?.Root??pkg.App.Default;
+        folder.Text=prior?.Root??PathMaintenance.Destination(pkg);
+        networkChoice.Checked=true;
         desktop.Checked=prior?.Desktop??true;
         menu.Checked=prior?.Menu??true;
         path.Checked=prior?.PathAdded??true;
@@ -196,16 +350,58 @@ class Wizard:Form
         return panel;
     }
     Label Line(string value)=>new(){Text=value,AutoSize=true,MinimumSize=new Size(665,35),MaximumSize=new Size(685,0)};
+    readonly Label budgetHint=new(){AutoSize=true,MinimumSize=new Size(650,26),MaximumSize=new Size(680,0)};
+    void UpdateBudget(){
+        try{
+            string dest=folder.Text.Trim();
+            if(!Path.IsPathFullyQualified(dest))throw new ArgumentException();
+            dest=Path.GetFullPath(dest);
+            string bin=Path.GetDirectoryName(Path.GetFullPath(Path.Combine(dest,pkg.App.Entry)))!;
+            string machine=PathBudget.Machine,user=PathBudget.User;
+            if(prior?.PathAdded==true){
+                var oldBin=Path.GetDirectoryName(Path.Combine(prior.Root,prior.Bundle.App.Entry));
+                var entries=user.Split(';');
+                if(entries.Count(s=>Safe.Eq.Equals(s,oldBin))==1)
+                    user=string.Join(';',entries.Where(s=>!Safe.Eq.Equals(s,oldBin)));
+            }
+            if(path.Checked&&!PathBudget.Present(machine,user,bin))user=PathBudget.Join(user,bin);
+            int chars=PathBudget.Count(machine,user),longest=PathBudget.Longest(dest,pkg.Info.Files.Keys);
+            string note=$"PATH {chars}/{PathBudget.Limit}  ·  "+T("Longest file path","Längster Dateipfad","En uzun dosya yolu")+$" {longest}";
+            bool warn=PathBudget.Warn(chars)||longest>=PathBudget.LegacyFileLimit;
+            budgetHint.ForeColor=warn?Color.Gold:Color.Aquamarine;
+            if(PathBudget.Warn(chars))note+="\n"+T("Low cmd.exe reserve for builds. Use a short path or disable PATH.","Wenig Platz für Builds in cmd.exe. Kurzen Pfad wählen oder PATH abwählen.","Derleme için az yer var. Kısa yol seçin veya PATH seçimini kaldırın.");
+            if(longest>=PathBudget.LegacyFileLimit)note+="\n"+T("Legacy tools may need shorter file paths.","Ältere Tools brauchen eventuell kürzere Dateipfade.","Eski araçlar daha kısa dosya yolları gerektirebilir.");
+            budgetHint.Text=note;
+        }catch(Exception e) when(e is ArgumentException or IOException or NotSupportedException){
+            budgetHint.Text=T("Choose an absolute path.","Vollständigen Pfad wählen.","Mutlak yol seçin.");
+        }
+    }
     void HomePage(){
         BeginPage(HomePage);
         var panel=Stack();
         var p=panel.Controls;
         void EndRow()=>panel.SetFlowBreak(p[p.Count-1]!,true);
+        if(File.Exists(Network.FileAt("pair.json"))){p.Add(Btn(T("PCs · tasks and startup","PCs · Aufgaben und Autostart","PC · görevler ve başlangıç"),()=>{using var hub=new NetworkDialog(pkg.App.Id,lang);hub.ShowDialog(this);}));EndRow();}
         p.Add(Line(engine.Interrupted?T("Recovery required","Rücknahme erforderlich","Kurtarma gerekli"):
             prior==null?T("New installation","Neuinstallation","Yeni kurulum"):
             T("Installed","Installiert","Kurulu")+"  "+prior.Bundle.App.Version));
         EndRow();
         if(prior!=null){p.Add(Line(prior.Root));EndRow();}
+        if(!engine.Interrupted){
+            var known=LegacyData.Discover(pkg.App).FirstOrDefault(d=>!Safe.Eq.Equals(d,prior?.Root));
+            var sourceLabel=Line(legacy!=null?"✓ "+legacy:known!=null?T("Detected, not selected","Erkannt, nicht ausgewählt","Bulundu, seçilmedi")+" · "+known:T("Optional local profile source","Optionale lokale Profilquelle","İsteğe bağlı yerel profil kaynağı"));
+            p.Add(sourceLabel);EndRow();
+            p.Add(Btn(T("Import settings…","Einstellungen übernehmen…","Ayarları al…"),()=>{
+                using var dlg=new FolderBrowserDialog{SelectedPath=legacy??known??""};
+                if(dlg.ShowDialog()!=DialogResult.OK)return;
+                Safe.Check(LegacyData.Match(pkg.App,dlg.SelectedPath)!=null,"Unknown legacy layout");
+                legacy=Safe.Root(dlg.SelectedPath);
+                sourceLabel.Text="✓ "+legacy;
+                if(prior==null && Safe.Eq.Equals(folder.Text,legacy))folder.Text=legacy+"-new";
+            }));
+            p.Add(Btn(T("Clear source","Quelle abwählen","Kaynağı kaldır"),()=>{legacy=null;sourceLabel.Text="—";}));
+            EndRow();
+        }
         p.Add(Line(prior==null?T("Destination","Zielordner","Hedef klasör"):
             T("New location for move only","Neuer Zielordner für den Umzug","Yalnızca taşıma hedefi")));
         EndRow();
@@ -215,10 +411,22 @@ class Wizard:Form
             if(dlg.ShowDialog()==DialogResult.OK)folder.Text=dlg.SelectedPath;
         }));
         p.Add(Btn(T("Default folder","Standardordner","Varsayılan klasör"),()=>folder.Text=pkg.App.Default));
+        p.Add(Btn(T("Short path","Kurzer Pfad","Kısa yol"),()=>folder.Text=PathBudget.Short(pkg.App)));
+        EndRow();
+        UpdateBudget();
+        p.Add(budgetHint);
         EndRow();
         p.Add(Line(T("Shortcuts and user environment","Verknüpfungen und Benutzerumgebung","Kısayollar ve kullanıcı ortamı")));
         EndRow();
         p.AddRange([desktop,menu,path]);
+        if(Network.Ids.Contains(pkg.App.Id)){
+            EndRow();
+            networkChoice.Text="SharedSetup Network · "+T("Home network","Heimnetz","Ev ağı");
+            NetworkHint();
+            p.Add(networkChoice);
+            EndRow();
+            p.Add(networkHint);
+        }
         EndRow();
         p.Add(Line(T("Update and repair use the registered location. Choose a destination for install or move.",
             "Update und Reparatur verwenden den registrierten Ort. Wähle das Ziel für Installation oder Umzug.",
@@ -248,6 +456,7 @@ class Wizard:Form
         Back(HomePage);
         list.Add(Line(pkg.App.Name+"  ·  "+pkg.App.Version+"  ·  "+pkg.Info.Files.Count+" "+T("files","Dateien","dosya")));
         var roles=PythonRoles.Roles(pkg.App.Id);
+        list.Add(Btn(T("Dependencies & updates…","Abhängigkeiten und Updates…","Bağımlılıklar ve güncellemeler…"),()=>{using var inventory=new BuildInventory(lang,pkg.App.Id);inventory.ShowDialog(this);}));
         list.Add(Btn(T("Check Pythons…","Pythons prüfen…","Python ortamlarını denetle…"),()=>{
             using var dialog=new PythonPackages(lang);
             dialog.ShowDialog(this);
@@ -302,7 +511,7 @@ class Wizard:Form
             finally{busy=false;language.Enabled=true;Catalog();}
         },true));
     }
-    Options Choice()=>new(action,prior==null||action is "install" or "move" or "adopt"?folder.Text:prior?.Root??pkg.App.Default,desktop.Checked,menu.Checked,path.Checked);
+    Options Choice()=>new(action,prior==null||action is "install" or "move" or "adopt"?folder.Text:prior?.Root??pkg.App.Default,desktop.Checked,menu.Checked,path.Checked,action is "install" or "update" or "repair"?legacy:null,networkChoice.Checked);
     void Review(){
         BeginPage(Review);
         page.Controls.Add(notice);
@@ -355,11 +564,21 @@ class Wizard:Form
             Back(HomePage);
             footer.Controls.Add(Btn(action=="uninstall"?T("Uninstall now","Jetzt deinstallieren","Şimdi kaldır"):T("Apply","Ausführen","Uygula"),async ()=>{
                 if(action=="uninstall" && MessageBox.Show(this,notice.Text,Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                if(NetworkComponent.Applies(pkg.App.Id,action) && !choice.IncludeNetwork &&
+                    MessageBox.Show(this,networkHint.Text+"\n\n"+T("Continue without setting up Network?","Ohne Netzwerkeinrichtung fortfahren?","Ağ kurulmadan devam edilsin mi?"),
+                    "SharedSetup Network",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                 busy=true;
                 language.Enabled=false;
                 footer.Enabled=false;
                 notice.Text=T("Working…","Wird ausgeführt…","İşleniyor…");
                 try{
+                    if(PathMaintenance.Manage(choice)&&PathMaintenance.SystemPlan().Changes.Count>0&&
+                       MessageBox.Show(this,T("Also clean the system PATH for all users? This needs administrator rights and has separate undo.",
+                       "System-PATH für alle Benutzer mitbereinigen? Erfordert Administratorrechte und hat eine eigene Rücknahme.",
+                       "Sistem PATH değeri tüm kullanıcılar için temizlensin mi? Yönetici izni gerekir. Ayrı geri alınır."),
+                       Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes){
+                        Safe.Check(await Task.Run(PathMaintenance.RequestSystem),"System PATH");
+                    }
                     string done=await Sta(()=>engine.Run(choice,true));
                     MessageBox.Show(this,T("Completed","Abgeschlossen","Tamamlandı")+"\n"+done,Text);
                 }catch(Exception ex){MessageBox.Show(this,ex.Message,Text);}

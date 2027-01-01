@@ -100,13 +100,10 @@ static class Safe
 record Bundle(Profile App,Dictionary<string,string> Files,string Engine,Baseline[]? Baselines=null);
 class Package : IDisposable
 {
-    const string Tag="SharedSetup-v3!";
+    const string Tag="SharedSetup-v4!";
     public static bool Packed(){
         using var s=File.OpenRead(Self);
-        s.Seek(-Tag.Length,SeekOrigin.End);
-        var bytes=new byte[Tag.Length];
-        s.ReadExactly(bytes);
-        return Encoding.ASCII.GetString(bytes)==Tag;
+        return Envelope.Locate(s,Tag)>0;
     }
     public static string Self=>Environment.ProcessPath!;
     public static void Pack(string profile,string source,string output,string? inventory=null,string? pin=null)
@@ -122,7 +119,14 @@ class Package : IDisposable
         var tmp=target+Guid.NewGuid().ToString("N");
         try {
             using(var f=new FileStream(tmp,FileMode.CreateNew,FileAccess.ReadWrite)) {
-                using(var engine=File.OpenRead(Self)) engine.CopyTo(f);
+                uint original;
+                using(var engine=File.OpenRead(Self)){
+                    var head=Envelope.ReadHeader(engine);
+                    Safe.Check(head.End==engine.Length && !Packed(),"Pack with a bare unsigned engine");
+                    original=head.Checksum;
+                    engine.Position=0;
+                    engine.CopyTo(f);
+                }
                 long offset=f.Position;
                 using(var zip=new ZipArchive(f,ZipArchiveMode.Create,true)) {
                     void Add(string dir) {
@@ -151,15 +155,35 @@ class Package : IDisposable
                 f.Position=offset;
                 byte[] digest=SHA256.HashData(f);
                 f.Position=end;
+                f.Write(BitConverter.GetBytes(original));
                 f.Write(digest);
                 f.Write(BitConverter.GetBytes(offset));
                 f.Write(Encoding.ASCII.GetBytes(Tag));
             }
             File.Move(tmp,target);
-            Safe.Save(target+".lock.json",new {setupVersion="v3",buildRevision=app.BuildRevision,baselineDigest=pin,setupDigest=Safe.Hash(Self),
+            Safe.Save(target+".lock.json",new {setupVersion="v4",buildRevision=app.BuildRevision,baselineDigest=pin,setupDigest=Safe.Hash(Self),
                 profileDigest=Safe.Hash(profile),installerDigest=Safe.Hash(target),
                 payloadDigest=Safe.Hash(new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(files)))});
         } finally { if(File.Exists(tmp)) File.Delete(tmp); }
+    }
+    readonly long stubSize;
+    readonly uint originalChecksum;
+    readonly int headerOffset;
+    internal void WriteEngine(string dest){
+        using var input=File.OpenRead(Self);
+        using var output=new FileStream(dest,FileMode.CreateNew,FileAccess.Write);
+        byte[] header=new byte[headerOffset+152];
+        input.ReadExactly(header);
+        BitConverter.GetBytes(originalChecksum).CopyTo(header,headerOffset+64);
+        Array.Clear(header,headerOffset+144,8);
+        output.Write(header);
+        var buffer=new byte[128*1024];
+        while(input.Position<stubSize){
+            int used=input.Read(buffer,0,(int)Math.Min(buffer.Length,stubSize-input.Position));
+            if(used==0)throw new EndOfStreamException();
+            output.Write(buffer,0,used);
+        }
+        output.Flush(true);
     }
     public readonly Bundle Info;
     public Profile App=>Info.App;
@@ -168,20 +192,32 @@ class Package : IDisposable
     public Package()
     {
         file=File.OpenRead(Self);
-        long end=file.Length-Tag.Length-40;
+        var head=Envelope.ReadHeader(file);
+        long limit=Envelope.Locate(file,Tag);
+        long end=limit-Tag.Length-44;
+        Safe.Check(end>head.Header+152,"Package trailer not found");
         file.Position=end;
         using var reader=new BinaryReader(file,Encoding.ASCII,true);
+        uint original=reader.ReadUInt32();
         var hash=reader.ReadBytes(32);
         long offset=reader.ReadInt64();
-        Safe.Check(Encoding.ASCII.GetString(reader.ReadBytes(Tag.Length))==Tag && offset>0 && offset<end,"Use --pack <profile.json> <payload> <output.exe>");
+        Safe.Check(Encoding.ASCII.GetString(reader.ReadBytes(Tag.Length))==Tag && offset>head.Header+152 && offset<end,"Use --pack <profile.json> <payload> <output.exe>");
         file.Position=0;
         using var h=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buf=new byte[131072];
+        if(head.End!=file.Length){
+            var header=new byte[head.Header+152];
+            file.ReadExactly(header);
+            BitConverter.GetBytes(original).CopyTo(header,head.Header+64);
+            Array.Clear(header,head.Header+144,8);
+            h.AppendData(header);
+        }else Safe.Check(original==head.Checksum,"Engine header changed");
         while(file.Position<offset){
             int n=file.Read(buf,0,(int)Math.Min(buf.Length,offset-file.Position));
             if(n==0) throw new EndOfStreamException();
             h.AppendData(buf,0,n);
         }
+        stubSize=offset;originalChecksum=original;headerOffset=head.Header;
         var engine=Convert.ToHexString(h.GetHashAndReset());
         while(file.Position<end){
             int n=file.Read(buf,0,(int)Math.Min(buf.Length,end-file.Position));
@@ -190,7 +226,7 @@ class Package : IDisposable
         }
         Safe.Check(h.GetHashAndReset().SequenceEqual(hash),"Package checksum mismatch");
         file.Position=0;
-        zip=new ZipArchive(file,ZipArchiveMode.Read,true);
+        zip=new ZipArchive(new Envelope(file,end),ZipArchiveMode.Read,true);
         using var meta=zip.GetEntry(".sharedsetup")!.Open();
         Info=JsonSerializer.Deserialize<Bundle>(meta)!;
         Safe.Check(Info.Engine==engine,"Engine checksum mismatch");

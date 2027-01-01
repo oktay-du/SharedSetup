@@ -34,9 +34,10 @@ static class Links
         try {act((ILink)obj,(IPersistFile)obj);}
         finally {Marshal.FinalReleaseComObject(obj);}
     }
-    public static void Write(string path,string target){
+    public static void Write(string path,string target,string options=""){
         WithLink((link,file)=>{
             link.SetPath(target);
+            if(options.Length>0)link.SetArguments(options);
             link.SetWorkingDirectory(Path.GetDirectoryName(target)!);
             file.Save(path,true);
         });

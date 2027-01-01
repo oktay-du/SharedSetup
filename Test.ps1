@@ -66,6 +66,22 @@ try{
     $stream=[IO.File]::OpenWrite($bad)
     try{$stream.SetLength($stream.Length-1)}finally{$stream.Dispose()}
     Invoke-Check $bad @('--info',"$folder\invalid.json") 1
+    # Previously an empty directory from an old uninstall blocked the next install.
+    $root=Join-Path $folder 'fresh-empty'
+    $exe=Join-Path $folder 'empty-fixture.exe'
+    [void][IO.Directory]::CreateDirectory("$root\preexisting\empty")
+    [void][IO.Directory]::CreateDirectory("$source\app\internal")
+    [IO.File]::Delete("$source\preferences.ini")
+    'demo' | Set-Content "$source\app\internal\main.txt"
+    Pack-Test '2.0.0'
+    Apply-Check install
+    Expect (Test-Path -LiteralPath "$root\app\internal\main.txt")
+    Apply-Check uninstall
+    Expect (!(Test-Path -LiteralPath "$root\app"))
+    Expect (Test-Path -LiteralPath "$root\preexisting\empty")
+    Apply-Check install
+    Apply-Check uninstall
+    'PASS reused empty target, owned directory pruning and second install'
     'PASS install, license gate, update, wrong root, lock, rollback, protected files, uninstall, corruption'
 }finally{
     $env:SHAREDSETUP_REPORT=$before

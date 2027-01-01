@@ -32,7 +32,15 @@ static class Components
         if(!json.RootElement.TryGetProperty("sharedSetupV1Paths",out var table))return new();
         return table.Deserialize<Dictionary<string,string>>()!;
     }
-    public static string Locate(Dependency d)=>Load().GetValueOrDefault(Token(d),Target(d));
+    public static string Locate(Dependency d){
+        var registered=Load().GetValueOrDefault(Token(d),Target(d));
+        if(File.Exists(registered))return registered;
+        foreach(var file in BuildInventory.Candidates(d.File)){
+            try{if(Matches(d,file))return file;}
+            catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException){}
+        }
+        return registered;
+    }
     public static bool Matches(Dependency d,string path)
     {
         Safe.Root(Path.GetDirectoryName(path)!);

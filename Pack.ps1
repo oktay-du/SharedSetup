@@ -12,9 +12,13 @@ param(
     [ValidatePattern('^v[1-9][0-9]*$')][string]$SetupTag,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ReleaseSha256,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$EngineSha256,
+    [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$SigningThumbprint,
+    [ValidateSet('CurrentUser','LocalMachine')][string]$SigningStore='CurrentUser',
+    [string]$TimestampServer,
     [string]$Repository='oktay-du/SharedSetup'
 )
 $ErrorActionPreference='Stop'
+if([bool]$SigningThumbprint -ne [bool]$TimestampServer){throw 'Both signing identity and timestamp URL required'}
 if([bool]$Baseline -ne [bool]$BaselineSha256){throw 'Both inventory and trusted SHA-256 are required'}
 if($Baseline -and (Get-FileHash -LiteralPath $Baseline).Hash -ne $BaselineSha256){throw 'Inventory digest mismatch'}
 $outputFile=[IO.Path]::GetFullPath($Output)
@@ -60,7 +64,10 @@ try{
     $info | ConvertTo-Json | Set-Content -LiteralPath "$tmp.lock.json" -Encoding utf8NoBOM
     [IO.File]::Move($tmp,$outputFile,$true)
     [IO.File]::Move("$tmp.lock.json",$lock,$true)
-    $info
+    if($SigningThumbprint){
+        & "$PSScriptRoot\Sign-Installer.ps1" -Installer $outputFile -Store $SigningStore -Thumbprint $SigningThumbprint -TimestampServer $TimestampServer | Out-Null
+        Get-Content -LiteralPath ([IO.Path]::ChangeExtension($outputFile,'signed.exe')+'.lock.json') -Raw | ConvertFrom-Json
+    }else{$info}
 
 }finally{
     [IO.File]::Delete($tmp)

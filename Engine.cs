@@ -3,10 +3,10 @@ using Microsoft.Win32;
 
 namespace SharedSetup;
 
-record Install(Bundle Bundle,string Root,bool Desktop,bool Menu,bool PathAdded,string Maintenance);
+record Install(Bundle Bundle,string Root,bool Desktop,bool Menu,bool PathAdded,string Maintenance,string[]? CreatedDirectories=null);
 record Edit(string File,string? Before,string? After,int Slot);
-record Journal(Install? Before,Install? After,List<Edit> Edits,string? OldPath,string? NewPath,bool Imported=false);
-record Options(string Action,string Target,bool Desktop=true,bool Menu=true,bool Path=true);
+record Journal(Install? Before,Install? After,List<Edit> Edits,string? OldPath,string? NewPath,bool Imported=false,string[]? Profiles=null);
+record Options(string Action,string Target,bool Desktop=true,bool Menu=true,bool Path=true,string? Legacy=null,bool IncludeNetwork=true);
 class LegacyLayoutException(string message):IOException(message);
 class Engine(Package package)
 {
@@ -23,12 +23,12 @@ class Engine(Package package)
     public Install? State=>Read<Install>(Receipt);
     public bool Interrupted=>File.Exists(Pending);
     public bool CanUndo=>File.Exists(Previous);
-    static string? UserPath(){
+    internal static string? UserPath(){
         using var env=Registry.CurrentUser.OpenSubKey("Environment");
         return (string?)env?.GetValue("Path",null,RegistryValueOptions.DoNotExpandEnvironmentNames);
     }
-    static void SetPath(string? value){
-        using var k=Registry.CurrentUser.OpenSubKey("Environment",true)!;
+    internal static void SetPath(string? value){
+        using var k=Registry.CurrentUser.CreateSubKey("Environment");
         if(value==null) k.DeleteValue("Path",false);
         else k.SetValue("Path",value,k.GetValue("Path")==null?RegistryValueKind.ExpandString:k.GetValueKind("Path"));
     }
@@ -117,7 +117,7 @@ class Engine(Package package)
         bool move=o.Action=="move", remove=o.Action=="uninstall", fresh=o.Action=="install"||adopt;
         Safe.Check(o.Action is "install" or "update" or "repair" or "adopt" or "move" or "uninstall" or "integrate");
         Safe.Check(fresh==(old==null),"Installation identity mismatch");
-        if((fresh&&!adopt)||move) Safe.Check(!Directory.Exists(root)||!Directory.EnumerateFileSystemEntries(root).Any(),"Folder occupied");
+        if((fresh&&!adopt)||move) Safe.Check(LegacyData.Empty(root),"Folder occupied");
         if(old!=null){
             Safe.Check(old.Bundle.App.Name==App.Name,"Name mismatch");
             if(move) Safe.Check(old.Bundle.App.AllowMove && !Inside(root,old.Root)&&!Inside(old.Root,root),"Move blocked");
@@ -176,15 +176,23 @@ class Engine(Package package)
             } else Change(dest,have,want,key);
         }
         string? original=UserPath(), updated=original;
+        var rawMachine=PathMaintenance.MachineRaw;
+        var machine=PathBudget.Machine;
+        bool manage=PathMaintenance.Manage(o);
+        var systemPlan=PathMaintenance.SystemPlan(rawMachine);
         bool owned=old?.PathAdded??false;
         if(owned && (remove||move||!o.Path||!Safe.Eq.Equals(Bin(old!),Path.GetDirectoryName(Safe.Child(root,bundle.App.Entry))))){
             var parts=(original??"").Split(';').ToList();
-            if(parts.Count(p=>Safe.Eq.Equals(p,Bin(old!)))==1){
-                parts.RemoveAll(p=>Safe.Eq.Equals(p,Bin(old!)));
+            if(parts.Any(p=>Safe.Eq.Equals(PathMaintenance.Local(p,false),Bin(old!)))){
+                parts.RemoveAll(p=>Safe.Eq.Equals(PathMaintenance.Local(p,false),Bin(old!)));
                 updated=string.Join(';',parts);
             }
             owned=false;
         }
+        var beforeCleanup=updated;
+        var keep=remove?null:Path.GetDirectoryName(Safe.Child(root,bundle.App.Entry));
+        var userPlan=PathMaintenance.UserPlan(beforeCleanup,rawMachine,keep);
+        if(manage)updated=userPlan.Value;
         if(!remove) Safe.Check(!skipped.Contains(bundle.App.Entry,Safe.Eq),"Protected launcher");
         if(move){
             void VerifyTree(string dir){
@@ -198,27 +206,67 @@ class Engine(Package package)
         }
         var result=remove?null:new Install(bundle,root,o.Desktop,o.Menu,owned,
             move||o.Action=="integrate"?old!.Maintenance:HomeDir+"\\"+Safe.Hash(Package.Self)+".exe");
-        if(result!=null && o.Path && owned && !(updated??"").Split(';').Contains(Bin(result),Safe.Eq)){
+        if(result!=null && o.Path && owned && !PathBudget.Contains(updated,Bin(result))){
             owned=false;
             result=result with {PathAdded=false};
         }
         if(result!=null && o.Path && !owned){
             var bin=Bin(result);
             Safe.Check(bin.IndexOfAny([';','%'])<0);
-            if(!(updated??"").Split(';').Contains(bin,Safe.Eq)){
-                updated=string.IsNullOrEmpty(updated)?bin:updated+";"+bin;
+            if(!PathBudget.Present(machine,updated,bin)){
+                updated=PathBudget.Join(updated,bin);
+                int projected=PathBudget.Count(machine,updated);
+                Safe.Check(PathBudget.Fits(projected)||projected<PathBudget.Count(machine,original),
+                    $"PATH: {projected} / {PathBudget.Limit} (cmd.exe). Choose a shorter location or turn off PATH.");
                 Safe.Check(updated.Length<32767);
                 result=result with {PathAdded=true};
             }
         }
-        var journal=new Journal(old,result,edits,original,updated,imported);
+        if(result!=null)result=result with {CreatedDirectories=LegacyData.Owned(old,root,bundle)};
+        LegacyData.Plan? migration=null;
+        var transfer=new Dictionary<int,string>();
+        if(o.Legacy!=null){
+            Safe.Check(o.Action is "install" or "update" or "repair");
+            migration=LegacyData.Preview(App,result!,o.Legacy);
+            foreach(var c in migration.Copies){
+                var existing=edits.FindIndex(e=>Safe.Eq.Equals(e.File,c.To));
+                if(existing<0){
+                    existing=edits.Count;
+                    Change(c.To,c.Previous,c.Hash,c.From);
+                }else{
+                    Safe.Check(edits[existing].Before==c.Previous);
+                    edits[existing]=edits[existing] with {After=c.Hash};
+                }
+                transfer.Add(existing,c.From);
+            }
+        }
+        var journal=new Journal(old,result,edits,original,updated,imported,
+            migration?.Copies.Select(c=>Path.GetRelativePath(root,c.To).Replace('\\','/')).ToArray());
         string summary=$"{o.Action} · {old?.Bundle.App.Version} → {result?.Bundle.App.Version}\n{root}\nΔ {edits.Count}   ·   PATH {(updated==original?"=":"Δ")}   ·   {skipped.Count} 🔒\n"+string.Join("\n",skipped.Take(12));
         if(result!=null)summary+=$"\nDesktop {o.Desktop}   ·   Start menu {o.Menu}   ·   PATH {o.Path}\n{Bin(result)}";
-        summary+=$"\nSharedSetup v3 · {App.Id} · {App.Version} (r{App.BuildRevision})";
+        if(result!=null){
+            int chars=PathBudget.Count(machine,updated), longest=PathBudget.Longest(root,bundle.Files.Keys);
+            summary+=$"\nPATH {chars}/{PathBudget.Limit} · max file path {longest}";
+            if(PathBudget.Warn(chars))summary+="\n⚠ cmd.exe: limited space for build tools.";
+            if(longest>=PathBudget.LegacyFileLimit)summary+="\n⚠ Long file paths may affect legacy tools.";
+        }
+        summary+=$"\nSharedSetup v4 · {App.Id} · {App.Version} (r{App.BuildRevision})";
         if(remove)summary+="\n"+edits.Where(e=>e.Before!=null).Sum(e=>new FileInfo(e.File).Length)+" B\n"+string.Join("\n",edits.Select(e=>e.File));
         if(imported) summary+="\n"+old!.Bundle.App.Version+" · "+prior.Count+" ✓";
         if(o.Action=="update"){
-            summary+="\n"+string.Join("\n",edits.Take(20).Select(e=>(e.After==null?"− ":e.Before==null?"+ ":"↻ ")+Path.GetRelativePath(root,e.File)));
+            summary+="\n"+string.Join("\n",edits.Where(e=>!transfer.ContainsKey(e.Slot)).Take(20).Select(e=>(e.After==null?"− ":e.Before==null?"+ ":"↻ ")+Path.GetRelativePath(root,e.File)));
+        }
+        if(migration!=null){
+            summary+=$"\n{migration.Source} → {root}\nProfiles +{transfer.Count} · unchanged {migration.Equal} · conflicts kept {migration.Keep.Count} · left in place {migration.InPlace.Count}";
+            summary+="\n"+string.Join("\n",migration.Copies.Select(c=>"+ "+Path.GetRelativePath(root,c.To))
+                .Concat(migration.Keep.Select(k=>"= "+k)).Concat(migration.InPlace.Select(k=>"↳ "+k)));
+        }
+        bool withNetwork=NetworkComponent.Applies(App.Id,o.Action);
+        if(withNetwork)summary+="\n"+NetworkComponent.Preview(package,o.IncludeNetwork);
+        if(!remove){
+            summary+="\n"+systemPlan.Describe("System · admin")+"\n"+userPlan.Describe(manage?"User":"User · audit only");
+            if(systemPlan.Changes.Count>0)summary+="\nSystem PATH pending · --repair-system-path --confirm";
+            summary+="\n"+BuildInventory.Summary(App.Id);
         }
         if(!apply)return summary;
         Safe.Check(!Inside(Package.Self,root) && (old==null || !Inside(Package.Self,old.Root)),"Run setup outside the app");
@@ -230,7 +278,11 @@ class Engine(Package package)
         try {
             foreach(var e in edits.Where(e=>e.After!=null)){
                 var dest=Path.Combine(stage,e.Slot.ToString());
-                if(move) File.Copy(sources[e.Slot],dest);
+                if(transfer.TryGetValue(e.Slot,out var from)){
+                    Safe.Root(Path.GetDirectoryName(from)!);
+                    Safe.Plain(from);
+                    File.Copy(from,dest);
+                }else if(move) File.Copy(sources[e.Slot],dest);
                 else package.Extract(sources[e.Slot],dest);
                 Safe.Check(Safe.Hash(dest)==e.After);
             }
@@ -255,6 +307,7 @@ class Engine(Package package)
                 Safe.Check(Safe.Hash(probe)==e.Before,e.File);
             }
             Safe.Check(original==UserPath(),"PATH changed");
+            if(manage||updated!=original)Safe.Check(rawMachine==PathMaintenance.MachineRaw&&machine==PathBudget.Machine,"System PATH changed");
             if(result!=null && !File.Exists(result.Maintenance)){
                 Safe.Plain(result.Maintenance);
                 File.Copy(Package.Self,result.Maintenance);
@@ -277,12 +330,31 @@ class Engine(Package package)
                         }else Replace(src,e.File,e.Before!=null);
                     }
                 }
-                if(updated!=original) SetPath(updated);
+                if(manage||updated!=original){
+                    Safe.Check(original==UserPath() && rawMachine==PathMaintenance.MachineRaw,"PATH changed during install");
+                    if(manage)Safe.Check(PathMaintenance.UserPlan(beforeCleanup,rawMachine,keep).Value==userPlan.Value,"PATH locations changed");
+                    if(updated!=original) SetPath(updated);
+                    Safe.Check(UserPath()==updated,"User PATH verification");
+                }
                 Register(result);
                 if(result!=null) Safe.Save(Receipt,result);
                 else File.Delete(Receipt);
+                using var shared=withNetwork && o.IncludeNetwork?NetworkComponent.Prepare(package,root):null;
+                if(manage&&result!=null){
+                    var live=UserPath();
+                    Safe.Check(live==updated&&rawMachine==PathMaintenance.MachineRaw&&
+                        PathBudget.Present(PathBudget.Machine,live,Bin(result))&&
+                        File.Exists(Safe.Child(root,bundle.App.Entry)),"PATH or launcher verification failed");
+                    var post=PathMaintenance.UserPlan(live,rawMachine);
+                    Safe.Check(post.Value==live,"PATH changed during verification");
+                    var systemAfter=PathMaintenance.SystemPlan();
+                    summary+=$"\n✓ User PATH · {PathBudget.Count(PathBudget.Machine,live)} · ? {post.Review.Count} · System pending {systemAfter.Changes.Count}";
+                }
                 File.Move(Pending,Previous,true);
+                shared?.Commit();
             } catch {Restore(journal);throw;}
+            if(original!=updated)PathMaintenance.Notify();
+            LegacyData.Prune(old,result);
             if(obsolete!=null && obsolete!=Package.Self && obsolete!=old?.Maintenance && obsolete!=result?.Maintenance &&
                 Safe.Eq.Equals(Path.GetDirectoryName(obsolete),HomeDir) && Path.GetExtension(obsolete)==".exe" &&
                 File.Exists(obsolete) && Safe.Hash(obsolete)==Path.GetFileNameWithoutExtension(obsolete)){
@@ -323,6 +395,13 @@ class Engine(Package package)
             Directory.Move(fresh,Cache);
         } finally {if(Directory.Exists(fresh))Clean(fresh);}
     }
+    static bool CanRestore(Install install,string file,string[]? profiles){
+        string key=Path.GetRelativePath(install.Root,file).Replace('\\','/');
+        Safe.Relative(key);
+        return install.Bundle.Files.ContainsKey(key) ||
+            profiles!=null && profiles.Contains(key,Safe.Eq) && Protect(install.Bundle.App,key) &&
+            (Path.GetExtension(key).ToLowerInvariant() is ".json" or ".ini" or ".yaml" or ".yml" or ".toml" or ".cfg" or ".prefs" or ".xml" or ".conf" or ".jsonl");
+    }
     void Restore(Journal journal){
         Safe.Root(Cache);
         journal.Before?.Bundle.App.Validate();
@@ -330,7 +409,7 @@ class Engine(Package package)
         foreach(var e in journal.Edits){
             Safe.Check(new[]{journal.Before,journal.After}.OfType<Install>().Any(s=>
                 s.Bundle.App.Id==App.Id && (Inside(e.File,Safe.Root(s.Root)) &&
-                s.Bundle.Files.ContainsKey(Path.GetRelativePath(s.Root,e.File).Replace('\\','/')) ||
+                CanRestore(s,e.File,journal.Profiles) ||
                 Safe.Eq.Equals(e.File,Link(true,s.Bundle.App))||Safe.Eq.Equals(e.File,Link(false,s.Bundle.App)))),e.File);
             Safe.Root(Path.GetDirectoryName(e.File)!);
             Safe.Leaf(Path.GetFileName(e.File));
@@ -359,8 +438,9 @@ class Engine(Package package)
                 }else Replace(backup,e.File,true);
             }
         }
-        if(journal.OldPath!=journal.NewPath)SetPath(journal.OldPath);
+        if(journal.OldPath!=journal.NewPath){SetPath(journal.OldPath);Safe.Check(UserPath()==journal.OldPath,"PATH rollback");PathMaintenance.Notify();}
         Register(journal.Imported?null:journal.Before);
+        LegacyData.Prune(journal.After,journal.Before);
         if(journal.Imported||journal.Before==null) File.Delete(Receipt);
         else Safe.Save(Receipt,journal.Before);
         File.Delete(Previous);
