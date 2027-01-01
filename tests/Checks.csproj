@@ -9,5 +9,5 @@
     <SelfContained>false</SelfContained>
     <StartupObject>SharedSetup.Checks</StartupObject>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../*.cs" Exclude="../Program.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../src/*.cs" Exclude="../src/Program.cs" /></ItemGroup>
 </Project>

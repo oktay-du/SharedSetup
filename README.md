@@ -1,22 +1,24 @@
 # SharedSetup
 
-[Check Python environments, package pins and offline recovery](PYTHON.md) · Source build
+[![Latest release](https://img.shields.io/github/v/release/oktay-du/SharedSetup)](https://github.com/oktay-du/SharedSetup/releases/latest) [![Downloads](https://img.shields.io/github/downloads/oktay-du/SharedSetup/total)](https://github.com/oktay-du/SharedSetup/releases) [![Windows](https://github.com/oktay-du/SharedSetup/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/oktay-du/SharedSetup/actions/workflows/windows.yml) [![CodeQL](https://github.com/oktay-du/SharedSetup/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/oktay-du/SharedSetup/actions/workflows/codeql.yml)
+
+[Check Python environments, package pins and offline recovery](docs/PYTHON.md) · Source build
 
 [![SharedSetup · Build one EXE for setup and repair](docs/images/setup-cover.png)](https://oktay-du.github.io/SharedSetup/)
 
 **Build one EXE for setup and repair.** Turn an app folder and a JSON profile into a Windows installer. Run the same EXE to update, repair, move or remove the app.
 
-[Project website](https://oktay-du.github.io/SharedSetup/) · [Latest stable release](https://github.com/oktay-du/SharedSetup/releases/latest) · [Upgrade guide](UPGRADE.md) · [Windows build paths](BUILD-PATH.md) · [Dependency checks and updates](DEPENDENCIES.md)
+[Project website](https://oktay-du.github.io/SharedSetup/) · [Latest stable release](https://github.com/oktay-du/SharedSetup/releases/latest) · [Upgrade guide](docs/UPGRADE.md) · [Windows build paths](docs/BUILD-PATH.md) · [Dependency checks and updates](docs/DEPENDENCIES.md)
 
-See the [v4 candidate guide](V4.md) for profile migration, empty-folder handling, device checks and optional publisher signing.
+See the [v4 guide](docs/V4.md) for profile migration, empty-folder handling, device checks and optional publisher signing.
 
-Windows packaging teams can now review [machine-wide Python approval and offline builds](V3.md). The resolver uses the latest stable engine by default. To reproduce a build, pin the engine tag and both SHA-256 values.
+Windows packaging teams can now review [machine-wide Python approval and offline builds](docs/V3.md). The resolver uses the latest stable engine by default. To reproduce a build, pin the engine tag and both SHA-256 values.
 
 Build a single Windows x64 installer from a clean application folder and a JSON profile. The same executable opens setup and maintenance in German, English or Turkish. Each application has its own version and installation record. The engine uses independent tags such as `v1` and `v3`.
 
 ## Package an app
 
-Download the Windows x64 archive from [Releases](../../releases/latest) and verify its SHA-256. Extract it and open PowerShell 7.2 or later. Prepare a clean folder containing the desktop executable, program files and license texts. Put the profile outside that folder. Adapt [the sample](profile.example.json) to the exact file names.
+Download the Windows x64 archive from [Releases](https://github.com/oktay-du/SharedSetup/releases/latest) and verify its SHA-256. Extract it and open PowerShell 7.2 or later. Prepare a clean folder containing the desktop executable, program files and license texts. Put the profile outside that folder. Adapt [the sample](profile.example.json) to the exact file names.
 
 ```powershell
 $job = Start-Process .\SharedSetup.exe -Wait -PassThru -ArgumentList '--pack profile.json payload Editor-Setup.exe'
@@ -75,7 +77,7 @@ The preview uses a sample editor. Machine-wide Python approval is optional and r
 
 ## Maintenance
 
-Setup records file hashes under `%LOCALAPPDATA%\SharedSetup\v1\<Id>`. It also registers the maintenance executable in Windows Installed Apps. Update and repair bind to the recorded destination. Use adopt for a byte-matching layout. The update action also recognizes approved legacy inventories. See [the upgrade contract](UPGRADE.md).
+Setup records file hashes under `%LOCALAPPDATA%\SharedSetup\v1\<Id>`. It also registers the maintenance executable in Windows Installed Apps. Update and repair bind to the recorded destination. Use adopt for a byte-matching layout. The update action also recognizes approved legacy inventories. See [the upgrade contract](docs/UPGRADE.md).
 
 The installer stages content and checks hashes and locks. Close running instances before applying a plan. A pending operation must be recovered first. A successful change retains one transaction for rollback. Uninstall keeps user files, preserved paths and modified program files. The protected maintenance cache can occupy additional disk space after removal. Move requires portable data and a clean file inventory. Absolute application settings require app-side migration. Links and PATH target the current user. Existing terminals need a fresh session to see changes.
 

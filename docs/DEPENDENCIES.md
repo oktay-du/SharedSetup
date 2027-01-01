@@ -1,6 +1,6 @@
 # Shared Windows dependencies
 
-All six profiles use the same embedded [package targets](DependencyBaseline.cs), [command catalog](BuildInventory.cs) and [version checks](VersionProbe.cs). A profile can still require an exact component digest. Locally discovered files only satisfy that requirement when the file name and SHA-256 match. A build tool or optional integration missing from the catalog scan does not block every app.
+All six profiles use the same embedded [package targets](../src/DependencyBaseline.cs), [command catalog](../src/BuildInventory.cs) and [version checks](../src/VersionProbe.cs). A profile can still require an exact component digest. Locally discovered files only satisfy that requirement when the file name and SHA-256 match. A build tool or optional integration missing from the catalog scan does not block every app.
 
 ## Using the installer
 
@@ -10,7 +10,7 @@ Open **Programs and runtimes → Dependencies & updates** or start the engine wi
 2. **Check updates** asks WinGet for installed versions and available updates. A temporary inventory is removed after reading. Only exact IDs in the embedded list are eligible. The Available column is advisory. Missing optional apps start unchecked. A separate local installation, a newer package, ambiguous version, protected stack or shadowed command requires review.
 3. **Apply selection** shows the target IDs and versions for approval, including the package agreements. WinGet installs the exact targets from its winget source and checks installer hashes. It may prompt for elevation. Recheck the resulting package list and executable versions. Package transactions have their own recovery procedures.
 4. **Test commands** is an explicit, non-elevated check for trusted machines. It runs a limited set of version commands. Obsidian and Readest use file metadata. A Match verifies the queried version. It does not test a GPU workload or an entire application. A Package result only covers registration. Use **Python details** for runtime approval. Preserve existing Python, CUDA, Visual Studio and Rust toolchain pins. Use the vendor or toolchain manager for protected upgrades.
-5. Checking updates also checks the [Windows targets](catalog/windows.json) on the main branch of oktay-du/SharedSetup. SharedSetup applies the newest accepted revision to all six app profiles. WinGet candidate versions remain advisory. Each installation still requires a selection and confirmation.
+5. Checking updates also checks the [Windows targets](../catalog/windows.json) on the main branch of oktay-du/SharedSetup. SharedSetup applies the newest accepted revision to all six app profiles. WinGet candidate versions remain advisory. Each installation still requires a selection and confirmation.
 
 ## Sharing a tested version
 

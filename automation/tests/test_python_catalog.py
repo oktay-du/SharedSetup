@@ -29,7 +29,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_documented_pins(self):
         x.validate(self.cat)
-        docs = (ROOT / "PYTHON.md").read_text(encoding="utf-8")
+        docs = (ROOT / "docs/PYTHON.md").read_text(encoding="utf-8")
         self.assertIn(f"Catalog revision {self.cat['revision']}", docs)
         for name, pkg in self.cat["packages"].items():
             self.assertIn(f"{name}=={pkg['pin']}", docs)
