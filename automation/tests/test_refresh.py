@@ -27,9 +27,20 @@ def release(name, tag="v3", digest=ci.V3):
     }
 
 
-def seed(path, product="llm", tag=2, extra=None, bad_file=False):
+def pe_fixture():
+    # Minimal inert PE32+ header. Give the checksum a nonzero value to test its exact placement.
+    data = bytearray(512)
+    data[:2] = b"MZ"
+    data[60:64] = (128).to_bytes(4, "little")
+    data[128:132] = b"PE\0\0"
+    data[152:154] = b"\x0b\x02"
+    data[216:220] = b"\x12\x34\x56\x78"
+    return bytes(data)
+
+
+def seed(path, product="llm", tag=2, extra=None, bad_file=False, profile=None):
     data = b"fixture"
-    engine = b"inert fixture"
+    engine = pe_fixture() if tag >= 4 else b"inert fixture"
     files = {"app.exe": data, "LICENSE": b"test license"}
     files.update(extra or {})
     info = {
@@ -37,6 +48,8 @@ def seed(path, product="llm", tag=2, extra=None, bad_file=False):
         "App": {"Id": product, "Entry": "app.exe", "Version": "1.2.3", "Licenses": ["LICENSE"]},
         "Files": {name: hashlib.sha256(raw).hexdigest() for name, raw in files.items()},
     }
+    if profile:
+        info["App"] = profile
     if bad_file:
         info["Files"]["app.exe"] = H
     buffer = io.BytesIO()
@@ -48,6 +61,7 @@ def seed(path, product="llm", tag=2, extra=None, bad_file=False):
     path.write_bytes(
         engine
         + payload
+        + (engine[216:220] if tag >= 4 else b"")
         + hashlib.sha256(payload).digest()
         + len(engine).to_bytes(8, "little")
         + f"SharedSetup-v{tag}!".encode()
@@ -81,6 +95,64 @@ class RefreshTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.work = Path(temp.name)
         self.source = self.work / "input.exe"
+
+    def test_footer_checksum_precedes_digest_from_v4(self):
+        for tag in (3, 4, 5):
+            with self.subTest(tag=tag):
+                digest = seed(self.source, tag=tag)
+                dest = self.work / str(tag)
+                dest.mkdir()
+                version, meta = core.unpack(self.source, digest, "llm", dest)
+                self.assertEqual((version, meta["Engine"]), core.footer(self.source))
+                self.assertEqual(version, tag)
+                self.assertEqual((dest / "app.exe").read_bytes(), b"fixture")
+
+        data = self.source.read_bytes()
+        trailer = len(data) - len(b"SharedSetup-v5!") - 44
+        for index, error in (
+            (trailer - 1, "payload checksum"),
+            (trailer, "PE checksum"),
+            (trailer + 4, "payload checksum"),
+            (128, "PE signature"),
+            (216, "PE checksum"),
+        ):
+            with self.subTest(index=index):
+                corrupt = bytearray(data)
+                corrupt[index] ^= 1
+                self.source.write_bytes(corrupt)
+                with self.assertRaisesRegex(ValueError, error):
+                    core.footer(self.source)
+
+    def test_v5_reuse_checks_profile_and_catalog_before_skipping(self):
+        repo = "llm-autotune-bot"
+        spec = core.read(core.ROOT / "catalog/apps.json")["llm"]
+        profile = {
+            "Id": "llm", "Name": "Fixture", "Folder": "Fixture", "Entry": spec["Entry"],
+            "Version": "1.2.3", "BuildRevision": 4, "Licenses": ["LICENSE"], "Preserve": ["settings"],
+        }
+        files = dict.fromkeys([spec["Entry"], spec["Cli"], *spec["RequiredFiles"]], b"fixture")
+        archive = self.work / core.ASSET
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("SharedSetup.exe", pe_fixture())
+            for name in ("LICENSE", "DESKTOP-RUNTIME-LICENSE.txt", "DOTNET-LICENSE.txt",
+                         "DOTNET-THIRD-PARTY-NOTICES.txt"):
+                z.writestr(name, b"test notice")
+
+        def refresh(version):
+            digest = seed(self.source, tag=5, extra=files, profile=profile)
+            return core.pack(
+                self.source, digest, repo, ("v5", core.sha(archive)), archive,
+                self.work / "result", expected_version=version,
+            )
+
+        with patch.object(core.subprocess, "run") as run:
+            self.assertIsNone(refresh("1.2.3-build.4"))
+            with self.assertRaisesRegex(ValueError, "Build revision mismatch"):
+                refresh("1.2.3-build.5")
+            del files[spec["RequiredFiles"][0]]
+            with self.assertRaisesRegex(ValueError, "Missing desktop"):
+                refresh("1.2.3-build.4")
+            run.assert_not_called()
 
     def test_app_consumers(self):
         self.assertEqual(len(core.PRODUCTS), 7)

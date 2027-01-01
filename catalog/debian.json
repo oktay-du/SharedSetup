@@ -1,0 +1,125 @@
+{
+  "Schema": 1,
+  "Revision": 1,
+  "Apps": {
+    "suite": {
+      "Package": "ai-suite",
+      "Version": "1.5.5-4",
+      "Architecture": "all",
+      "Depends": "python3 (>= 3.11)",
+      "Suggests": "",
+      "Recommends": "",
+      "Filename": "ai-suite_1.5.5-4_all.deb",
+      "Repository": "AI-Suite",
+      "ReleaseTag": "v1.5.5-build.4",
+      "Cli": "/usr/bin/ai-suite",
+      "Check": "commands",
+      "Mcp": [
+        "/usr/bin/ai-suite",
+        "mcp"
+      ]
+    },
+    "dna": {
+      "Package": "dna-workbench",
+      "Version": "2.1.10-4",
+      "Architecture": "all",
+      "Depends": "python3 (>= 3.11), python3-cryptography",
+      "Suggests": "",
+      "Recommends": "",
+      "Filename": "dna-workbench_2.1.10-4_all.deb",
+      "Repository": "DNA-Workbench-Suite",
+      "ReleaseTag": "v2.1.10-build.4",
+      "Cli": "/usr/bin/dna-workbench",
+      "Check": "commands",
+      "Mcp": [
+        "/usr/bin/dna-workbench",
+        "mcp"
+      ]
+    },
+    "mining-fleet": {
+      "Package": "mining-fleet",
+      "Version": "0.1.5-5",
+      "Architecture": "all",
+      "Depends": "python3 (>= 3.11)",
+      "Suggests": "",
+      "Recommends": "",
+      "Filename": "mining-fleet_0.1.5-5_all.deb",
+      "Repository": "Mining-Fleet-Suite",
+      "ReleaseTag": "v0.1.5-build.5",
+      "Cli": "/usr/bin/mining-fleet",
+      "Check": "commands",
+      "Mcp": [
+        "/usr/bin/mining-fleet",
+        "mcp"
+      ]
+    },
+    "multitunneldl": {
+      "Package": "multitunneldl",
+      "Version": "0.8.42-5",
+      "Architecture": "amd64",
+      "Depends": "python3 (>= 3.11), libc6, libgcc-s1, libstdc++6, libicu72 | libicu74 | libicu76 | libicu78, libssl3 | libssl3t64, libgssapi-krb5-2, zlib1g",
+      "Suggests": "",
+      "Recommends": "",
+      "Filename": "multitunneldl_0.8.42-5_amd64.deb",
+      "Repository": "MultiTunnelDL",
+      "ReleaseTag": "v0.8.42-build.5",
+      "Cli": "/usr/bin/multitunneldl",
+      "Check": "commands",
+      "Mcp": [
+        "/usr/bin/multitunneldl",
+        "mcp"
+      ]
+    },
+    "llm": {
+      "Package": "llm-autotune-bot",
+      "Version": "1.1.12-5",
+      "Architecture": "all",
+      "Depends": "python3 (>= 3.11), python3-psutil, python3-rich",
+      "Suggests": "",
+      "Recommends": "",
+      "Filename": "llm-autotune-bot_1.1.12-5_all.deb",
+      "Repository": "llm-autotune-bot",
+      "ReleaseTag": "v1.1.12-build.5",
+      "Cli": "/usr/bin/llm-autotune-bot",
+      "Check": "commands",
+      "Mcp": [
+        "/usr/bin/llm-autotune-bot",
+        "mcp"
+      ]
+    },
+    "phi": {
+      "Package": "phi-silica-rtx",
+      "Version": "1.2.16-3",
+      "Architecture": "all",
+      "Depends": "python3 (>= 3.11)",
+      "Suggests": "",
+      "Recommends": "",
+      "Filename": "phi-silica-rtx_1.2.16-3_all.deb",
+      "Repository": "phi-silica-rtx-app",
+      "ReleaseTag": "v1.2.16-build.3",
+      "Cli": "/usr/bin/phi-silica-rtx",
+      "Check": "commands",
+      "Mcp": [
+        "/usr/bin/phi-silica-rtx",
+        "mcp"
+      ]
+    },
+    "nvunlockwventoy": {
+      "Package": "nvunlockwventoy",
+      "Version": "0.79.1",
+      "Architecture": "all",
+      "Depends": "python3 (>= 3.11), util-linux, ca-certificates",
+      "Suggests": "fdisk, openssh-client, tmux, pciutils, python3-venv",
+      "Recommends": "",
+      "Filename": "NVUNLOCKwVENTOY-0.79.1.deb",
+      "Repository": "NVUNLOCKwVENTOY",
+      "ReleaseTag": "v0.79.1",
+      "Cli": "/usr/bin/nvunlock",
+      "Check": "capabilities",
+      "Mcp": [
+        "/usr/bin/nvunlock",
+        "mcp"
+      ]
+    }
+  }
+}

@@ -73,7 +73,19 @@ def footer(path):
         require(0 < offset < end, "Invalid engine boundary")
         stream.seek(0)
         engine = digest_range(stream, offset)
-        require(digest_range(stream, end - offset) == target, "Invalid payload checksum")
+        # Since v4 the trailer includes the engine's original PE checksum before the SHA-256.
+        payload_end = end - (4 if int(match[1]) >= 4 else 0)
+        require(offset < payload_end, "Invalid trailer")
+        require(digest_range(stream, payload_end - offset) == target, "Invalid payload checksum")
+        if payload_end != end:
+            original = stream.read(4)
+            stream.seek(60)
+            pe = int.from_bytes(stream.read(4), "little")
+            require(pe >= 64 and pe + 92 <= offset, "Invalid PE header")
+            stream.seek(pe)
+            require(stream.read(4) == b"PE\0\0", "Invalid PE signature")
+            stream.seek(pe + 88)
+            require(stream.read(4) == original, "PE checksum mismatch")
         return int(match[1]), engine
 
 
@@ -226,7 +238,8 @@ def pack(seed, seed_hash, repo, release, archive, out, *, expected_version=None)
             baseline = work / "baselines.json"
             write(baseline, meta["Baselines"])
             args += ["-Baseline", str(baseline), "-BaselineSha256", sha(baseline)]
-        if tag == "v3":
+        # Resolve.ps1 accepts a local archive for the current pinned v5 engine only.
+        if tag == "v5":
             args += ["-LocalArchive", str(archive)]
         else:
             # The pinned resolver also revalidates the release tag remotely for future versions.
