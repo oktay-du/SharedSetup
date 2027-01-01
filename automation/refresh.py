@@ -10,6 +10,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -126,6 +127,21 @@ def unpack(seed, expected, product, dest):
                     out.write(chunk)
             require(digest.hexdigest() == files[info.filename].lower(), "Program file mismatch")
     return version, meta
+
+
+def publish_candidate(result, out):
+    """Wait briefly for Windows file handles after the verification run."""
+    delays = iter((0.2, 0.4, 0.8, 1.6, 3.2))
+    while True:
+        require(not os.path.lexists(out), "Use a fresh output directory")
+        try:
+            result.rename(out)
+            return
+        except PermissionError as error:
+            delay = next(delays, None)
+            if getattr(error, "winerror", None) not in (5, 32, 33) or delay is None:
+                raise
+            time.sleep(delay)
 
 
 def pack(seed, seed_hash, repo, release, archive, out, *, expected_version=None):
@@ -245,5 +261,5 @@ def pack(seed, seed_hash, repo, release, archive, out, *, expected_version=None)
             encoding="ascii",
             newline="\n",
         )
-        result.rename(out)
+        publish_candidate(result, out)
         return lock

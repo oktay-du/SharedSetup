@@ -56,6 +56,26 @@ def seed(path, product="llm", tag=2, extra=None, bad_file=False):
 
 
 class RefreshTests(unittest.TestCase):
+    def test_candidate_lock_and_retry_limit(self):
+        locked = PermissionError("locked")
+        locked.winerror = 5
+        with tempfile.TemporaryDirectory() as folder, patch.object(core.time, "sleep") as sleep:
+            source = Path(folder) / "candidate"
+            out = Path(folder) / "output"
+            with patch.object(Path, "rename", side_effect=[locked, None]) as rename:
+                core.publish_candidate(source, out)
+                self.assertEqual(rename.call_count, 2)
+            sleep.assert_called_once_with(0.2)
+            with patch.object(Path, "rename", side_effect=locked) as rename:
+                with self.assertRaises(PermissionError):
+                    core.publish_candidate(source, out)
+                self.assertEqual(rename.call_count, 6)
+            with patch.object(Path, "rename", side_effect=locked) as rename:
+                sleep.side_effect = lambda delay: out.mkdir()
+                with self.assertRaisesRegex(ValueError, "fresh output"):
+                    core.publish_candidate(source, out)
+                rename.assert_called_once()
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
